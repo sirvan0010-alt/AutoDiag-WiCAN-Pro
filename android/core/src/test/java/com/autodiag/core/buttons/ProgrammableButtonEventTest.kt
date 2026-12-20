@@ -55,7 +55,7 @@ class ProgrammableButtonEventTest {
     }
 
     @Test
-    fun profileRejectsArbitraryBlankActionIds() {
+    fun profileCarriesSemanticActionIdForRegistryValidation() {
         val profile = ProgrammableButtonProfile(
             deviceId = "button-1",
             profileId = "default",
