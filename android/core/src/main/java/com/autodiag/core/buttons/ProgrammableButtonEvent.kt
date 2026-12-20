@@ -70,12 +70,16 @@ data class ButtonEventDecision(
  * authenticated BLE GATT transport are separate follow-up work.
  */
 class ButtonEventReplayGuard(
-    private val maxClockSkewMs: Long = 30_000L
+    private val maxClockSkewMs: Long = 30_000L,
+    private val maxRememberedEventIds: Int = 2_048
 ) {
     private val lastCounterByDevice = mutableMapOf<String, Long>()
-    private val seenEventIds = mutableSetOf<String>()
+    private val seenEventIds = LinkedHashSet<String>()
 
-    init { require(maxClockSkewMs >= 0L) }
+    init {
+        require(maxClockSkewMs >= 0L)
+        require(maxRememberedEventIds > 0)
+    }
 
     @Synchronized
     fun accept(
@@ -102,6 +106,10 @@ class ButtonEventReplayGuard(
 
         lastCounterByDevice[event.deviceId] = event.monotonicCounter
         seenEventIds += event.eventId
+        while (seenEventIds.size > maxRememberedEventIds) {
+            val oldest = seenEventIds.firstOrNull() ?: break
+            seenEventIds.remove(oldest)
+        }
         return ButtonEventDecision(accepted = true)
     }
 
