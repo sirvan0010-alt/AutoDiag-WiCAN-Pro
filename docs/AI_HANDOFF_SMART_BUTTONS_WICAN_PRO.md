@@ -269,7 +269,7 @@ C. Wi-Fi button:
 - Pairing/allowlist, event counter/replay protection, test UI.
 
 **Phase 2 — action catalogue**
-- Typed ActionDefinition/Parameter/Result/Provider/C capability metadata.
+- Typed ActionDefinition/Parameter/Result/Provider/capability metadata.
 - Local safe actions first; no raw CAN.
 - Assignment editor, persistent profile and history.
 
