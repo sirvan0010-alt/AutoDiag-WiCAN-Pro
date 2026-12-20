@@ -530,3 +530,42 @@ Cheap marketplace remotes must be assessed by exact model/chipset and actual fir
 8. Add Fleet API as separate provider and compare supported operations; prefer official API where reliable and documented.
 
 **Research status:** Tesla's public connector/bus interface and broad S3XY feature model are evidenced. A safe, exact rear-liftgate CAN TX frame for this exact 2023 Model Y/software has not been established. No real-vehicle CAN TX, button firmware, APK or hardware validation was performed in this addendum.
+
+
+## G. Confirmed hardware target: WiCAN PRO (not generic WiCAN)
+
+The user's adapter is **WiCAN PRO**. Use its own hardware and firmware documentation, not the original ESP32-C3 WiCAN OBD/USB assumptions.
+
+Verified from the official MeatPi documentation:
+- ESP32-S3, 16 MB flash, 8 MB PSRAM; dedicated OBD interpreter chip.
+- Three CAN buses plus single-wire CAN, plus legacy OBD protocols.
+- Wi-Fi 2.4 GHz and Bluetooth 5 LE.
+- USB-C is for firmware flashing and is **not** the operating power source; WiCAN PRO is powered from the vehicle OBD socket (pin 16, 7–18 V).
+- Separate USB host port is for accessories; do not confuse it with USB-C device/firmware connection.
+- OBD pin map: 6/14 high-speed CAN, 3/11 medium-speed CAN, 12/13 third CAN, pin 1 single-wire CAN.
+- Firmware documentation currently distinguishes stable 4.52 (legacy manual) and 6.x beta (new manual). The installed firmware version must be read from the user's device before writing integration code; do not assume v6 API/routes exist on 4.x.
+- Firmware 6 documentation describes raw CAN connections over TCP, UDP, WebSocket, BLE and USB serial routes depending on configured bridge. It documents SLCAN and GVRET protocols.
+- Firmware 6 CAN Monitor has a transmit list and explicit Normal mode for sending; Listen-only is for passive observation. This proves that the documented product/firmware has a CAN transmit path, but it does not prove that the correct vehicle bus is selected or that any proposed vehicle-control frame is valid.
+- Firmware 6's J2534 PassThru is powerful and forwards diagnostic/reflash traffic. It is not to be exposed as the app's normal action path. Keep J2534 disabled unless a separate expert diagnostic workflow explicitly needs it.
+
+Official sources:
+- Datasheet: https://docs.meatpi.com/wican-pro/hardware/datasheet/
+- Pinout: https://docs.meatpi.com/wican-pro/hardware/pinout/
+- User manual / firmware-version distinction: https://docs.meatpi.com/wican-pro/
+- Apps over Wi-Fi/BLE and connection routing: https://docs.meatpi.com/wican-pro/send-data/apps/
+- CAN Monitor, Listen-only vs Normal, transmit list: https://docs.meatpi.com/wican-pro/tools/can-monitor/
+- BLE API: https://docs.meatpi.com/wican-pro/connectivity/bluetooth/
+- J2534 PassThru risk and enablement: https://docs.meatpi.com/wican-pro/send-data/j2534/
+
+**Important implementation conclusion:** WiCAN PRO has the physical and firmware-level capability for CAN TX when configured in an appropriate mode. The AutoDiag app must still implement its own default-deny command policy. Never expose the device's generic CAN Monitor transmit editor, raw 'cansend', raw SLCAN TX, script 'can_tx', or unrestricted J2534 to the regular user action engine. All vehicle-control TX must pass through the typed Verified CAN Command Provider.
+
+### WiCAN PRO integration checklist
+1. Ask user to report exact hardware revision and installed firmware version (About/status screen).
+2. Record current firmware version and whether it is stable 4.52 or 6.x beta. Do not silently upgrade firmware.
+3. For initial vehicle capture, configure the exact CAN interface at 500 kbit/s and Listen-only; confirm X181 6/14 mapping and actual traffic.
+4. Verify the app's transport path using simulator and controlled bench first. Firmware 6 supports SLCAN/GVRET and documented WebSocket/BLE/USB routes; choose the narrowest authenticated local route that the user's installed version supports.
+5. Keep raw RX/capture, read-only OBD requests and approved vehicle-control TX as separate interfaces/capabilities.
+6. Only after a separate review, enable the WiCAN CAN controller's Normal mode for the dedicated command provider. Do not leave arbitrary transmit UI enabled.
+7. Monitor CAN error counters, bus-off, dropped frames, reconnects and unexpected traffic; stop TX on any anomaly.
+8. The Tesla service bulletin's X181 connector is a third-party interface and Tesla disclaims support for non-Tesla accessories; use a reversible adapter and do not splice factory wiring.
+
