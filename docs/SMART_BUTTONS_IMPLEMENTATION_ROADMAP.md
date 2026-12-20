@@ -37,6 +37,10 @@
 ### Phase 1 — command boundary and typed action model
 - [x] Add an isolated, default-deny Verified CAN policy gate with no raw-frame payload surface.
 - [x] Add unit tests for denial and narrowly scoped policy acceptance.
+- [x] Add provider-neutral typed action definitions and an initial capability catalogue; physical actions remain unavailable.
+- [x] Add versioned semantic button profile/event models, replay checks and action-registry validation.
+- [x] Add WiCAN PRO firmware identity/API-level and health JSON parsers for documented read-only endpoints.
+- [ ] Run Android unit tests/build and fix any compile or test failures.
 - [ ] Add provider-neutral action definitions, typed parameter schemas, capability state and action results.
 - [ ] Add tests proving automation/UI cannot obtain a generic raw-frame sender.
 - [ ] Add simulator-only command execution contract; no physical TX.
@@ -83,6 +87,25 @@
 - [ ] Run full CI, regression and security tests.
 - [ ] Produce signed/reproducible APK and publish exact artifact path only after successful build.
 
+## Current implementation commits
+
+- `VerifiedCanCommandGate.kt`: policy-only CAN gate; no transport or raw-frame method.
+- `ActionRegistry.kt`: provider-neutral typed action catalogue; rear trunk CAN action remains NOT_VERIFIED.
+- `ProgrammableButtonEvent.kt` and `ButtonProfileValidator.kt`: versioned semantic event/profile, replay guard and action allowlist validation. Replay cache is bounded in memory; durable replay counters remain future work.
+- `WiCanProApiModels.kt`: parses documented `GET /api/info` identity and `GET /api/status` health fields; no HTTP client, credentials or transmit code is included yet.
+- Unit tests were added for each model/policy area. They have not yet been executed by a local Gradle build or a confirmed GitHub Actions run.
+
+## WiCAN PRO firmware/API findings (official documentation checked 2026-12-20)
+
+- Latest public pre-release: `6.0.0-beta.19`, release commit `bc547d2`, published 2026-12-17.
+- Firmware 6 is explicitly beta; stable line remains 4.52. Do not silently force a firmware upgrade.
+- The API's `GET /api/info` returns `device_type`, `model`, `hw_version`, `fw_version`, `device_id`, and `api_level`. The app checks device type and API level before enabling firmware-6-specific integration.
+- `GET /api/status` provides live health bits and counters. It is suitable for diagnostics, not proof of vehicle state unless a specific signal is sourced and freshness-checked.
+- Firmware 6 supports HTTP API over Wi-Fi and paired BLE. BLE pairing uses a user-defined six-digit passkey, allows a short pairing window, and only one phone at a time; while BLE is connected, Wi-Fi station connectivity may pause due to shared radio arbitration.
+- Since beta.18, HTTPS/WSS is available; with admin password protection, requests use Bearer password/app token or session cookie. Prefer a per-app token and secure storage; never log secrets. Do not assume HTTP is protected on a trusted LAN.
+- Since beta.19, an admin password is required and the latest Home Assistant integration is needed. The firmware release notes warn about configuration/setup steps when migrating from 4.x.
+- The app currently only parses read-only identity/health JSON. No device network connection or API credentials are implemented.
+
 ## Initial action/provider matrix
 
 | Action family | First provider | CAN status | Notes |
@@ -115,4 +138,4 @@
 - [WiCAN PRO hardware datasheet](https://docs.meatpi.com/wican-pro/hardware/datasheet/)
 - [WiCAN PRO CAN Monitor](https://docs.meatpi.com/wican-pro/tools/can-monitor/)
 
-**Current status:** Phase 0 partial; Phase 1 policy-gate foundation added. No Android build, CI run, physical CAN TX, Fleet API call, BLE pairing or vehicle command test is claimed by this commit.
+**Current status:** Phase 0 partial; Phase 1 foundations added (CAN policy gate, action catalogue, semantic button profiles and WiCAN identity/health parsing). No Android build or CI pass is yet confirmed. No physical CAN TX, Fleet API call, BLE pairing or vehicle command test is claimed.
