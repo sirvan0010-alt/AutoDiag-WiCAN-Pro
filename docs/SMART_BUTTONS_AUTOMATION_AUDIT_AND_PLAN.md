@@ -13,9 +13,9 @@ The repository already documents a Sexy Button-style layer in `docs/AUTOMATION_A
 
 **Non-negotiable boundaries**
 
-1. WiCAN raw CAN remains RX-only. No arbitrary CAN frame injection, no guessed CAN IDs and no CAN-based vehicle control.
-2. Read-only diagnostic requests (for example standard OBD requests needed to obtain a response) must remain distinguishable from raw CAN transmission. They must not be used as a back door for actuator, coding, reset, routine-control or other state-changing services.
-3. Tesla remote actions, if implemented, belong only to a separate official Tesla Fleet API provider with OAuth authorization and Tesla Vehicle Command Protocol / virtual-key signing as required. They must never be routed through WiCAN CAN.
+1. Controlled CAN TX is now in scope, but only through a dedicated allowlisted command provider with verified vehicle/firmware/bus scope, preconditions, rate limits, explicit consent, state read-back and audit. No arbitrary frame editor, guessed IDs, replay or unrestricted macros.
+2. Read-only diagnostics and state-changing vehicle-control commands are separate typed capabilities. The latter must never be smuggled through diagnostic request paths.
+3. Tesla Fleet API remains a separate provider. Verified local CAN control may coexist as a separate provider; never silently fall back between transports.
 4. BLE/Wi-Fi input devices are untrusted event sources. Pairing, allowlisting, debounce, replay protection where applicable, rate limits and audit events are required.
 5. A S3XY capability name observed in an APK is not proof that the action is supported by this vehicle, firmware, market or API.
 
@@ -250,9 +250,9 @@ No automatic rule may unlock doors, open doors/trunks/windows, change climate, s
 ### Phase 0 — architecture reconciliation (first)
 - [ ] Map Gradle modules and all callers of both automation packages.
 - [ ] Select one authoritative Automation Engine; mark/remove unused legacy implementation only after build-reference proof.
-- [ ] Write an explicit RX-only raw CAN policy and identify every raw SLCAN send path.
-- [ ] Add tests proving raw CAN TX is rejected by the application path.
-- [ ] Keep read-only OBD request transport separately typed and allowlisted.
+- [ ] Replace the blanket RX-only policy with typed CAN TX policy and identify every raw SLCAN send path.
+- [ ] Add tests proving unregistered/raw CAN TX is rejected while registered providers can emit only reviewed templates.
+- [ ] Keep passive capture, read-only OBD requests and state-changing CAN commands as separate capability types.
 - [ ] Establish CI baseline: assembleDebug, unit tests, lint.
 
 **Exit:** no duplicate runtime engine; raw CAN TX policy is test-enforced; existing diagnostics still pass.
@@ -341,7 +341,7 @@ A feature is not complete because a screen or button appears. It is complete onl
 - no stale or guessed signal can trigger an action;
 - all actions have an auditable result;
 - secrets are protected;
-- raw CAN RX-only is enforced by code and tests;
+- raw CAN TX is denied by default and only reviewed command providers can transmit, enforced by code and tests;
 - Tesla commands are isolated behind official authorization/signing and user consent.
 
 ## 9. Source references
@@ -364,3 +364,168 @@ Official Tesla references:
 - https://developer.tesla.com/docs/fleet-api/announcements
 
 **Audit limitation:** this is a static repository/code-search review of the default branch and selected source files. No Android build, hardware BLE pairing, MQTT broker integration or real-vehicle test was run as part of this audit. No implementation code was changed by this plan commit.
+
+
+---
+
+# Addendum — controlled CAN TX, broader Tesla functions and reprogrammable low-cost buttons
+
+**Decision recorded:** 2026-12-20. The previous blanket prohibition of CAN TX is superseded. The project may transmit CAN control traffic, but only through a strict command-provider boundary. Passive capture, read-only diagnostics and vehicle-control TX remain distinct paths.
+
+## A. What the research establishes
+
+### Tesla Model Y 2023 physical CAN access
+
+Tesla service document CD-20-17-001 (revision R3/R4) documents a third-party CAN interface at connector X181 / SAE J1962:
+- pins 6 and 14 are CAN-H/CAN-L;
+- documented interface speed is 500 kbit/s;
+- pins 4/5 are ground and pin 16 is accessory low-voltage power;
+- Model Y vehicles built from start of production are included in applicability, subject to exact VIN/configuration and document revision.
+
+This establishes a third-party CAN interface, not Tesla endorsement of aftermarket control. Tesla warns that third-party wiring/accessories are unsupported and may affect vehicle behavior, serviceability and warranty. Start with a reversible OBD/X181 adapter; verify the exact pinout and bus on the user's car before connecting TX.
+
+Primary references:
+- Tesla Service Bulletin CD-20-17-001 R3: https://service.tesla.com/docs/ServiceBulletins/External/CD/CD-20-17-001_Model_3Y_Third-Party_CAN_Bus_Interface_R3.pdf
+- Tesla service document R4: https://service.tesla.com/docs/ServiceBulletins/External/CD/CD-20-17-001_Model_3Y_Third-Party_CAN_Bus_Interface_R4.pdf
+- Tesla Model Y electrical references: https://service.tesla.com/docs/ModelY/ElectricalReference/
+
+**WiCAN PRO compatibility is not yet proven.** Its public datasheet lists ESP32-S3, multiple CAN buses, Wi-Fi, BLE and USB-C used for firmware flashing (not operating power). Exact CAN channel exposed on the user's OBD adapter, firmware TX support, bus mapping, transceiver configuration, termination and wake/sleep behavior must be checked against actual hardware/firmware. Do not assume every advertised bus is available through OBD.
+Reference: https://docs.meatpi.com/wican-pro/hardware/datasheet/
+
+### CAN databases and command evidence
+
+Candidate evidence sources, in order:
+1. Tesla official service wiring diagrams and connector references for exact Model Y generation/build.
+2. Versioned DBC datasets such as https://github.com/talas9/tesla-can-signal-db (model, firmware, bus and ECU scoped). A DBC is a signal-decoding source, not automatically a transmit-command specification.
+3. Public, reproducible research and source code for exact vehicle generation, including documented message semantics and safety conditions.
+4. Controlled passive captures from the user's own vehicle, comparing known user-initiated actions while stationary, recording exact software version, bus, timestamp and test notes.
+5. Bench/simulator replay only for validating parser/transport framing. Never replay unknown vehicle traffic onto the live car.
+
+For every candidate command, record provenance, source version, vehicle build/firmware applicability, bus, bitrate, message ID, payload layout, counter/checksum behavior if applicable, preconditions, expected state transition, timeout, stop behavior and confidence. Unknown or partially decoded fields block transmission. A DBC entry alone does not establish that a frame is safe or sufficient to actuate a feature.
+
+**Do not guess a rear-liftgate close frame.** Determine whether the close request is represented on the third-party bus for the exact 2023 vehicle and whether it requires a counter, checksum, state machine, gateway authorization or additional messages. If evidence is incomplete, use the official Fleet API or physical close switch rather than synthesizing a frame.
+
+### S3XY Buttons / Commander findings
+
+Public S3XY material documents short, double and long press assignments, multiple programmable actions, wireless buttons communicating with a Commander over Bluetooth, and a Commander connected to the vehicle through a dedicated harness/OBD interface. Advertised function counts vary by product generation and marketing page.
+
+Sources:
+- https://www.enhauto.com/pages/buttons
+- https://enhance.shoptico.com/commander
+- https://enhance.shoptico.com/
+- https://github.com/niklaswa/S3XYCommander (third-party BLE client; useful to understand public Commander BLE data surface, not proof of proprietary button protocol).
+
+The Commander may combine CAN data with Tesla API data; not every advertised action is necessarily a CAN message. Our catalogue must tag each action by provider: CAN, official Fleet API, local Android action, MQTT/Home Assistant or external accessory.
+
+## B. Additional useful action candidates
+
+Build an evidence-backed catalogue, not a promise that every function is available on every Model Y firmware.
+
+| Function family | Candidate actions | Initial provider/evidence |
+|---|---|---|
+| Liftgate/frunk | open, close, stop where supported | Official Tesla API first; CAN only after verified mapping |
+| Locks/access | lock, unlock, walk-away/approach status | Fleet API / verified vehicle state |
+| Charging | charge port open/close, start/stop charging, charge limit | Fleet API first; verified state telemetry |
+| Climate | HVAC, temperature, defrost, preconditioning, Camp/Dog modes | Fleet API and capability checks |
+| Windows | vent/close, only if official endpoint/capability supports it | Fleet API; never assume CAN |
+| Mirrors/lights | fold/unfold, lights flash, cabin lighting | Verify per vehicle and provider |
+| Convenience | glovebox, media, seat/steering-wheel heat, drive mode | Identify whether local CAN, vehicle API or MCU UI route is actually used |
+| Diagnostics | snapshot, capture start/stop, health report, event bookmark | Local application actions; no vehicle TX |
+| Home automation | publish predefined HA/MQTT event, garage/light scene | Authenticated MQTT/HA provider |
+| Driver assistance | Autopilot, steering, braking, acceleration, lane changes | Excluded |
+
+Each action carries provider, exact capability, vehicle applicability, safety class, confirmation, required state, timeout, read-back and audit policy.
+
+## C. Revised CAN TX architecture
+
+CAN RX/passive capture -> signal decoder/state store.
+Read-only OBD requests -> read-only diagnostic provider.
+Button/automation event -> typed Action Registry -> one of local actions, MQTT/HA, Tesla Fleet API provider, or Verified CAN Command Provider.
+
+The Verified CAN Command Provider alone may access the TX-capable driver. A command policy gate checks exact vehicle/build, approved command template, preconditions, rate limit/cooldown, one-shot execution, read-back, cancellation and audit.
+
+The low-level transport must not expose a generic send-arbitrary-frame API to UI or automation engine. A semantic action ID resolves to a reviewed, versioned command template. Default-deny applies to all other TX.
+
+Mandatory guardrails:
+- no raw CAN console or user-entered hex payloads in normal app;
+- no arbitrary macro language that emits frames;
+- no replay of captured vehicle frames as commands;
+- per-command vehicle/build/bus allowlist;
+- precondition check immediately before send;
+- short-lived authorization and idempotency key;
+- hard message-rate and burst limits;
+- cancellation, timeout and read-back;
+- uncertain result is not blindly retried;
+- separate hardware TX enable and diagnostics mode;
+- complete audit trail without credentials or sensitive raw payloads.
+
+## D. Rear-liftgate delayed-close scenario
+
+Target flow:
+1. Vehicle provider confirms rear liftgate OPEN and vehicle PARK.
+2. Paired rear button sends DOUBLE_PRESS.
+3. App starts configurable 5 / 10 / 15 second countdown.
+4. Another press, cancel control or loss of required state cancels it.
+5. Immediately before execution, re-check liftgate state, vehicle state, device link, provider health and safety interlocks.
+6. Send exactly one verified close request through an approved provider.
+7. Read back liftgate state and report success, rejection or uncertain outcome.
+
+Tesla owner's manual says to close using the underside switch, touchscreen or key fob and warns users to check the area and actively monitor movement. Obstruction detection is not a substitute for supervision. For the first implementation, countdown should end in hold-to-confirm close or explicit confirmation with a clear warning. Unattended close remains disabled until a safety review and exact supported command path prove it acceptable.
+Manual: https://www.tesla.com/ownersmanual/modely/en_eu/GUID-3667D28B-5B3B-49CE-A1C1-3D70AC60D9F6.html
+
+## E. Low-cost reprogrammable physical button hardware
+
+Do not make the button store or transmit raw CAN commands. It stores a signed, versioned semantic action assignment (or only a button identity/gesture), then sends a compact event to AutoDiag. The app/Commander resolves the event to an approved action. This allows changing assignments without reflashing and prevents a cheap button from becoming a raw vehicle-bus transmitter.
+
+**Profile 1 — BLE HID, simplest compatibility**
+- Small BLE HID keyboard/media remote.
+- Emits configurable HID keycodes; Android maps them to app actions.
+- Standard Android input path, but many cheap remotes cannot be reprogrammed over USB/BLE. HID keycodes alone are not secure device identity; app-side allowlist is required.
+
+**Profile 2 — DIY/open-firmware BLE button (recommended)**
+- Nordic nRF52840-based board with physical buttons, battery management and USB-C; for example Seeed XIAO nRF52840 or compatible low-power board.
+- USB-C exposes documented configuration/update mode for PC; BLE GATT exposes secure configuration for mobile.
+- Device stores device ID, key material, profile version and semantic action/gesture mapping.
+- BLE events use authenticated device identity, monotonic event counter/nonce and schema version.
+- Requires firmware, enclosure, battery-life and OTA/USB update work. USB-C connector alone does not guarantee data/configuration capability.
+
+**Profile 3 — Wi-Fi button**
+- ESP32-S3/C3 class board with USB-C and Wi-Fi, configured over USB serial or authenticated local web UI.
+- Suitable for mains/USB-powered buttons or a rear-mounted device with reliable power.
+- Not first choice for coin-cell battery buttons due to higher Wi-Fi power draw.
+- Events use authenticated MQTT over TLS with per-device credentials, event IDs and replay/staleness checks.
+
+### Shared PC/mobile configuration UX
+
+One versioned profile format:
+- choose device;
+- assign short/double/long gestures;
+- choose typed action;
+- configure parameters (for example 5/10/15 second delay);
+- show provider, capability and safety requirements;
+- validate and preview;
+- transfer via USB-C or secure BLE GATT;
+- verify read-back/hash and retain prior profile for rollback.
+
+Never accept a free-form vehicle command string. User strings may be used only for labels or constrained MQTT templates under a strict schema.
+
+Candidate references:
+- https://www.seeedstudio.com/XIAO-BLE-Sense-nRF52840-p-5201.html
+- https://www.nordicsemi.com/Products/nRF52840
+- https://www.espressif.com/en/products/socs/esp32-s3
+- https://docs.meatpi.com/wican-pro/hardware/datasheet/
+
+Cheap marketplace remotes must be assessed by exact model/chipset and actual firmware configurability. Generic 433 MHz RF remotes, eWeLink remotes or unmodifiable BLE shutter buttons are not equivalent to programmable BLE HID/GATT devices.
+
+## F. Revised implementation order
+
+1. Reconcile duplicate automation engines and establish build baseline.
+2. Add command-provider interfaces and deny-by-default CAN TX policy with simulator tests; do not enable real vehicle commands yet.
+3. Inventory actual WiCAN PRO hardware revision, firmware, CAN channel mapping and TX support.
+4. Import candidate Tesla Model Y 2023 DBC/signal data with provenance and compare to exact vehicle firmware/bus.
+5. Build a command evidence register. Start with non-actuating state requests; then assess convenience actions. Rear-liftgate close remains blocked pending exact evidence and safety approval.
+6. Implement semantic button events and profile provisioning over BLE GATT/USB-C, with BLE HID optional.
+7. Implement action catalogue and rule engine; connect first verified command only after bench, simulator and static safety tests.
+8. Add Fleet API as separate provider and compare supported operations; prefer official API where reliable and documented.
+
+**Research status:** Tesla's public connector/bus interface and broad S3XY feature model are evidenced. A safe, exact rear-liftgate CAN TX frame for this exact 2023 Model Y/software has not been established. No real-vehicle CAN TX, button firmware, APK or hardware validation was performed in this addendum.
