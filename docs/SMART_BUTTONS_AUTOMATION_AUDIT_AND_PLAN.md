@@ -569,3 +569,11 @@ Official sources:
 7. Monitor CAN error counters, bus-off, dropped frames, reconnects and unexpected traffic; stop TX on any anomaly.
 8. The Tesla service bulletin's X181 connector is a third-party interface and Tesla disclaims support for non-Tesla accessories; use a reversible adapter and do not splice factory wiring.
 
+
+
+## H. Handoff prompt for a second AI
+
+A separate self-contained implementation brief has been added:
+- `docs/AI_HANDOFF_SMART_BUTTONS_WICAN_PRO.md`
+
+It contains the confirmed WiCAN PRO hardware/firmware facts, Tesla X181 sources, CAN evidence workflow, per-action provider-selection policy (Fleet API vs verified CAN vs local vs MQTT), programmable BLE/USB-C button design, liftgate example, security boundaries, phased implementation and required deliverables for the next AI.
