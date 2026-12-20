@@ -81,7 +81,7 @@ Inspected:
 - `core/src/main/kotlin/com/autodiag/wican/core/transport/TcpWiCanTransport.kt`
 - `android/app/src/main/java/com/autodiag/wican/viewmodel/ConnectionViewModel.kt`
 
-The application has TCP transport paths for ELM327 and SLCAN/raw CAN plus simulator and capture/monitor foundations. The generic transport exposes a send method, so the RX-only safety boundary must be enforced above and below the raw CAN path, not assumed from naming or UI.
+The application has TCP transport paths for ELM327 and SLCAN/raw CAN plus simulator and capture/monitor foundations. The generic transport exposes a send method, so default-deny TX policy must be enforced above and below the raw CAN path; only the reviewed command provider may use TX.
 
 The existing WiCAN architecture document describes Wi-Fi/BLE/USB, MQTT, Home Assistant and the physical device button as device/firmware capabilities. That does not mean the Android app already implements an external BLE button service or MQTT event consumer.
 
@@ -138,10 +138,10 @@ S3XY's extracted names are a reference catalogue only. Every AutoDiag action mus
                 dashboard / notification                    cooldown / hysteresis / audit
                          |                                                |
                          v                                                v
-                 WiCAN RX-only diagnostics                       MQTT / Home Assistant
+                 WiCAN RX diagnostics + gated CAN TX             MQTT / Home Assistant
                  verified signal providers                       notifications / history
 
-            Separate, optional boundary — never connected to CAN TX:
+            Separate, optional vehicle-control provider:
                     Tesla Fleet API Provider
                     OAuth + virtual key / signed command
                     capability + consent + confirmation + audit
@@ -226,9 +226,10 @@ Persist button profiles, pairings (not secrets in plain text), action assignment
 ## 5. Tesla Model Y 2023 — provider boundaries
 
 ### WiCAN / local diagnostic path
-- RX-only raw CAN monitoring and capture.
-- Only explicitly permitted read-only diagnostic request paths may transmit diagnostic requests; they must not be confused with raw CAN frame injection.
-- No arbitrary CAN writes, actuator control, coding, reset, flashing, security access or guessed identifiers.
+- Passive raw CAN monitoring and capture remain supported.
+- Read-only OBD requests, if required, are separately typed and allowlisted.
+- Controlled CAN TX for verified actions is in scope through the Verified CAN Command Provider only.
+- No arbitrary CAN writes, coding, reset, flashing, security access or guessed identifiers.
 - Tesla CAN signal names/IDs are unavailable until independently evidenced and validated for the exact vehicle/software scope.
 
 ### Tesla Fleet API path
@@ -311,7 +312,7 @@ No automatic rule may unlock doors, open doors/trunks/windows, change climate, s
 - [ ] State read-back and uncertain-outcome handling.
 - [ ] Audit, tests and explicit user opt-in for each action.
 
-**Exit:** no Tesla command is available until official authorization/signing and capability checks pass. WiCAN CAN path remains unchanged and RX-only.
+**Exit:** no Tesla Fleet API command is available until official authorization/signing and capability checks pass. The independent WiCAN CAN path uses its own reviewed command-provider gate.
 
 ### Phase 6 — advanced S3XY-inspired automations
 - [ ] Approach/geofence and reverse triggers only from verified data sources.
