@@ -242,3 +242,10 @@ No green CI, APK, or real-device test is claimed.
 - Discovery UI now allows the user to select a BLE device and explicitly start/stop this read-only GATT inspection. The connection is closed when leaving the discovery screen.
 - This is source implementation only. Actual device compatibility and HID report availability remain unverified until tested with the user's physical BLE device. Some HID peripherals may be managed by Android's system HID stack or may require security before exposing useful GATT data.
 - Next gate: green Android CI on the current HEAD, then controlled physical-device inspection. Do not implement report subscriptions or button-to-vehicle actions until the actual service/characteristic layout and security requirements are established.
+
+
+### CI queue status after BLE GATT changes
+- Android CI run `50747483187` targets the latest Android source commit `18b4c445a3fbe2f6e38c1763e2761e1ef5cb13bd`.
+- At the latest check, the run and its `core-tests` job were still `queued`; no runner had started the build. Earlier Android runs were also queued.
+- Current branch HEAD is `8d960d64632243f8877ee540d069747d5b7389b8` (roadmap-only commit after the Android source commit). Since the workflow watches `android/**`, run `50747483187` covers the current Android source files.
+- CI outcome remains **pending**. No APK has been generated or downloaded/verified in this task.
