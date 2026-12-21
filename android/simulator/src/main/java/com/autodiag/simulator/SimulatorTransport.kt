@@ -41,7 +41,7 @@ class SimulatorTransport : WiCanTransport {
         val now = System.currentTimeMillis()
         mutableMetrics.value = mutableMetrics.value.copy(
             txChunks = mutableMetrics.value.txChunks + 1,
-            txBytes = mutableMetrics.value.txBytes + request.toWireBytes().size,
+            txBytes = mutableMetrics.value.txBytes + request.command.length + 1,
             rxChunks = mutableMetrics.value.rxChunks + 1,
             rxBytes = mutableMetrics.value.rxBytes + response.size,
             lastTxAtMs = now,
