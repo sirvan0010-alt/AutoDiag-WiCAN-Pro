@@ -217,6 +217,8 @@ private fun DiscoveryScreen(
 private fun BleHidDiscoveryCard(
     devices: List<BleDiscoveredDevice>, state: BleScanState, onScan: () -> Unit, onStop: () -> Unit
 ) {
+    var selectedAddress by remember { mutableStateOf<String?>(null) }
+    val selectedDevice = devices.firstOrNull { it.address == selectedAddress }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("Bluetooth tlačítka (BLE HID)", style = MaterialTheme.typography.titleMedium)
@@ -232,7 +234,18 @@ private fun BleHidDiscoveryCard(
                 is BleScanState.Error -> "Chyba: " + state.message
             }, style = MaterialTheme.typography.bodySmall)
             devices.forEach { device ->
-                Text((device.name ?: "Neznámé BLE zařízení") + " · " + device.address + " · RSSI " + device.rssi + " dBm" + if (device.advertisesHidService) " · HID service 0x1812" else " · HID nepotvrzen", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(device.name ?: "Neznámé BLE zařízení", fontWeight = FontWeight.Medium)
+                        Text(device.address + " · RSSI " + device.rssi + " dBm" + if (device.advertisesHidService) " · HID service 0x1812" else " · HID nepotvrzen", style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedButton(onClick = { selectedAddress = device.address }) {
+                        Text(if (selectedAddress == device.address) "Vybráno" else "Vybrat")
+                    }
+                }
+            }
+            selectedDevice?.let {
+                Text("Vybrané zařízení: ${it.name ?: "Neznámé BLE zařízení"} (${it.address}). Výběr zatím pouze označuje zařízení; připojení bude v další části implementace.", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
