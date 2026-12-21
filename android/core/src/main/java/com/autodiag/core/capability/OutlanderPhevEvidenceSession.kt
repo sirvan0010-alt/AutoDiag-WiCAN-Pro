@@ -3,6 +3,13 @@ package com.autodiag.core.capability
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Verification status for an Outlander PHEV measurement; evidence capture never promotes it. */
+enum class OutlanderMeasurementVerification {
+    UNVERIFIED,
+    PARTIALLY_VERIFIED,
+    VERIFIED,
+}
+
 /**
  * Replayable evidence container for Outlander PHEV experiments.
  *
@@ -69,7 +76,7 @@ class OutlanderPhevEvidenceSession(
             for (i in 0 until array.length()) {
                 val o = array.getJSONObject(i)
                 val verification = runCatching {
-                    OutlanderMeasurementVerification.valueOf(o.optString("verification", "UNVERIFIED"))
+                    OutlanderMeasurementVerification.valueOf(o.optString("verification", "UNVERIFIED").uppercase())
                 }.getOrDefault(OutlanderMeasurementVerification.UNVERIFIED)
                 session.append(
                     OutlanderPhevEvidenceSample(
