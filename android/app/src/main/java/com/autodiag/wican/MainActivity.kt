@@ -275,7 +275,7 @@ private fun BleHidDiscoveryCard(
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("Bluetooth tlačítka (BLE HID)", style = MaterialTheme.typography.titleMedium)
-            Text("Potřebná oprávnění aplikace žádá společně při prvním spuštění. Skenování trvá nejvýše 12 sekund. Zatím se pouze zobrazí zařízení; připojení ani ovládání vozidla se neprovádí.", style = MaterialTheme.typography.bodySmall)
+            Text("Potřebná oprávnění aplikace žádá společně při prvním spuštění. Skenování trvá nejvýše 12 sekund. Vybrané zařízení lze připojit pouze pro zjištění GATT služeb a vlastností charakteristik; žádná data se nezapisují ani neposílají do vozidla.", style = MaterialTheme.typography.bodySmall)
             permissionMessage?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onOpenAppSettings) { Text("Otevřít nastavení oprávnění") }
