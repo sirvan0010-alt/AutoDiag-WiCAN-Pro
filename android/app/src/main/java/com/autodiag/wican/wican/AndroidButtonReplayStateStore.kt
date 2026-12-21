@@ -10,6 +10,12 @@ class AndroidButtonReplayStateStore(context: Context) : ButtonReplayStateStore, 
     private val helper = ReplayDatabase(context.applicationContext)
 
     @Synchronized
+    override fun lastCounter(deviceId: String): Long? {
+        require(deviceId.isNotBlank())
+        return lastCounter(helper.readableDatabase, deviceId)
+    }
+
+    @Synchronized
     override fun acceptIfNew(deviceId: String, monotonicCounter: Long, eventId: String): Boolean {
         require(deviceId.isNotBlank() && eventId.isNotBlank())
         require(monotonicCounter >= 0L)
