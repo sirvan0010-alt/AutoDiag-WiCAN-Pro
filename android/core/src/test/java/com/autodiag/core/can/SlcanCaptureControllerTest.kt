@@ -41,7 +41,7 @@ class SlcanCaptureControllerTest {
         override val metrics: StateFlow<TransportMetrics> = MutableStateFlow(TransportMetrics())
         override suspend fun connect(config: TransportConfig) = Result.success(Unit)
         override suspend fun disconnect() = Unit
-        override suspend fun send(data: ByteArray) = Result.success(Unit)
+        override suspend fun send(request: com.autodiag.core.transport.ReadOnlyDiagnosticRequest) = Result.success(Unit)
         override fun observeIncoming(): Flow<ByteArray> = incoming
     }
 }
