@@ -1,7 +1,10 @@
 package com.autodiag.wican
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -65,19 +68,53 @@ class MainActivity : ComponentActivity() {
         setContent {
             AutoDiagTheme {
                 val conn by connectionViewModel.uiState.collectAsState()
+                var permissionMessage by remember { mutableStateOf<String?>(null) }
+                val permissionPrefs = remember { getSharedPreferences("runtime_permission_flow", MODE_PRIVATE) }
+                val requiredBlePermissions = remember {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+                    } else {
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                    }
+                }
                 val blePermissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions()
-                ) { grants -> if (grants.values.all { it }) bleScanner.start() }
+                ) { grants ->
+                    val allGranted = requiredBlePermissions.all { grants[it] == true || checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+                    permissionPrefs.edit().putBoolean("initial_ble_permission_request_done", true).apply()
+                    permissionMessage = if (allGranted) null else "Oprávnění nebyla povolena. Aplikace se na ně nebude znovu automaticky ptát; můžete je povolit v nastavení aplikace."
+                }
+                LaunchedEffect(Unit) {
+                    val missing = requiredBlePermissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                    val alreadyAsked = permissionPrefs.getBoolean("initial_ble_permission_request_done", false)
+                    if (missing.isEmpty()) {
+                        permissionPrefs.edit().putBoolean("initial_ble_permission_request_done", true).apply()
+                    } else if (!alreadyAsked) {
+                        permissionPrefs.edit().putBoolean("initial_ble_permission_request_done", true).apply()
+                        blePermissionLauncher.launch(missing.toTypedArray())
+                    } else {
+                        permissionMessage = "Některá oprávnění chybí. Automaticky se na ně znovu ptát nebudeme; můžete je povolit v nastavení aplikace."
+                    }
+                }
                 val requestBleScan = {
-                    val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-                    val missing = required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-                    if (missing.isEmpty()) bleScanner.start() else blePermissionLauncher.launch(missing.toTypedArray())
+                    val missing = requiredBlePermissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                    if (missing.isEmpty()) {
+                        permissionMessage = null
+                        bleScanner.start()
+                    } else {
+                        permissionMessage = "Pro BLE vyhledávání povolte oprávnění aplikace v nastavení."
+                    }
+                }
+                val openAppSettings = {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }
                 if (conn.phase == ConnectionPhase.IDLE) {
                     DiscoveryScreen(
                         discovery,
                         bleScanner = bleScanner,
                         onRequestBleScan = requestBleScan,
+                        permissionMessage = permissionMessage,
+                        onOpenAppSettings = openAppSettings,
                         onStopBleScan = { bleScanner.stop() },
                         onConnectElm = { host, port -> connectionViewModel.connectElm327(host, port) },
                         onConnectSlcan = { host, port -> connectionViewModel.connectSlcan(host, port) },
@@ -109,6 +146,8 @@ private fun DiscoveryScreen(
     discovery: WiCanMdnsDiscovery,
     bleScanner: AndroidBleHidScanner,
     onRequestBleScan: () -> Unit,
+    permissionMessage: String?,
+    onOpenAppSettings: () -> Unit,
     onStopBleScan: () -> Unit,
     onConnectElm: (String, Int) -> Unit,
     onConnectSlcan: (String, Int) -> Unit,
@@ -166,7 +205,7 @@ private fun DiscoveryScreen(
                 }
             }
             item {
-                BleHidDiscoveryCard(bleDevices, bleState, onRequestBleScan, onStopBleScan)
+                BleHidDiscoveryCard(bleDevices, bleState, onRequestBleScan, onStopBleScan, permissionMessage, onOpenAppSettings)
             }
             item {
                 WiCanProtocolCard(onSelect = { mode ->
@@ -215,14 +254,19 @@ private fun DiscoveryScreen(
 
  @Composable
 private fun BleHidDiscoveryCard(
-    devices: List<BleDiscoveredDevice>, state: BleScanState, onScan: () -> Unit, onStop: () -> Unit
+    devices: List<BleDiscoveredDevice>, state: BleScanState, onScan: () -> Unit, onStop: () -> Unit,
+    permissionMessage: String?, onOpenAppSettings: () -> Unit
 ) {
     var selectedAddress by remember { mutableStateOf<String?>(null) }
     val selectedDevice = devices.firstOrNull { it.address == selectedAddress }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("Bluetooth tlačítka (BLE HID)", style = MaterialTheme.typography.titleMedium)
-            Text("Oprávnění se vyžádá až po stisknutí vyhledávání. Skenování trvá nejvýše 12 sekund. Zatím se pouze zobrazí zařízení; připojení ani ovládání vozidla se neprovádí.", style = MaterialTheme.typography.bodySmall)
+            Text("Potřebná oprávnění aplikace žádá společně při prvním spuštění. Skenování trvá nejvýše 12 sekund. Zatím se pouze zobrazí zařízení; připojení ani ovládání vozidla se neprovádí.", style = MaterialTheme.typography.bodySmall)
+            permissionMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = onOpenAppSettings) { Text("Otevřít nastavení oprávnění") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onScan, enabled = state !is BleScanState.Scanning) { Text("Vyhledat BLE zařízení") }
                 if (state is BleScanState.Scanning) OutlinedButton(onClick = onStop) { Text("Zastavit") }
