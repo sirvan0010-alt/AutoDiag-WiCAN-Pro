@@ -1,5 +1,6 @@
 package com.autodiag.core.obd
 
+import com.autodiag.core.transport.ReadOnlyDiagnosticRequest
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
