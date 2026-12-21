@@ -34,7 +34,7 @@ data class ProgrammableButtonProfile(
  * frame payloads, ELM commands, or arbitrary executable strings.
  */
 data class ProgrammableButtonEvent(
-    val schemaVersion: Int = ProgrammableButtonProfile.CURRENT_SCHEMA_VERSION,
+    val schemaVersion: Int = CURRENT_EVENT_SCHEMA_VERSION,
     val deviceId: String,
     val eventId: String,
     val monotonicCounter: Long,
