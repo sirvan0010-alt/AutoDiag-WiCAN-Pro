@@ -86,16 +86,18 @@ data class CanCommandDecision(
  * A real transport must remain behind a separate provider which accepts only
  * a gate-approved semantic action and resolves its own reviewed definition.
  */
-class VerifiedCanCommandGate(
+class VerifiedCanCommandGate internal constructor(
     definitions: Collection<VerifiedCanCommandDefinition>,
-    private val minimumIntervalMs: Long = 1_000L
+    private val minimumIntervalMs: Long = 1_000L,
+    private val maxRememberedRequestIds: Int = 4_096
 ) {
     private val definitionsById = definitions.associateBy { it.actionId }
-    private val consumedRequestIds = mutableSetOf<String>()
+    private val consumedRequestIds = LinkedHashSet<String>()
     private val lastAcceptedAtByAction = mutableMapOf<String, Long>()
 
     init {
         require(minimumIntervalMs >= 0L) { "minimumIntervalMs must be non-negative" }
+        require(maxRememberedRequestIds > 0) { "maxRememberedRequestIds must be positive" }
         require(definitionsById.size == definitions.size) { "CAN action IDs must be unique" }
         definitions.forEach(::validateDefinition)
     }
@@ -135,8 +137,16 @@ class VerifiedCanCommandGate(
         // Consume only after all checks pass. This is a policy reservation,
         // not evidence that a command was transmitted or executed.
         consumedRequestIds += intent.requestId
+        while (consumedRequestIds.size > maxRememberedRequestIds) {
+            consumedRequestIds.remove(consumedRequestIds.first())
+        }
         lastAcceptedAtByAction[intent.actionId] = nowMs
         return CanCommandDecision(true, "POLICY_APPROVED_NOT_EXECUTED")
+    }
+
+    companion object {
+        /** Public construction is fail-closed: no command definitions are approved in this build. */
+        fun createDefault(): VerifiedCanCommandGate = VerifiedCanCommandGate(emptyList())
     }
 
     private fun validateDefinition(definition: VerifiedCanCommandDefinition) {
