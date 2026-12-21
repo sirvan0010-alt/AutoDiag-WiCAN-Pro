@@ -70,6 +70,7 @@
 - [ ] Add an editor and auditable execution history.
 
 ### Phase 5 — Tesla Fleet API
+- [x] Research official OAuth, client-secret, virtual-key, regional endpoint and proxy requirements; document secure backend architecture and unresolved trunk-actuation semantics in docs/TESLA_FLEET_API_PROVIDER_PLAN.md.
 - [ ] Implement OAuth and least-privilege scopes.
 - [ ] Implement secure token storage and official vehicle-command signing/virtual-key enrollment.
 - [ ] Read vehicle state first and enforce freshness.
@@ -87,7 +88,7 @@
 - [ ] Add PC/mobile profile editor.
 - [ ] Add rear-liftgate delayed-close flow with cancellation and explicit final confirmation; unattended close remains disabled unless separately approved.
 - [ ] Run full CI, regression and security tests.
-- [ ] Produce signed/reproducible APK and publish exact artifact path only after successful build.
+- [ ] Produce signed/reproducible APK and publish exact artifact path only after successful build. (CI now uploads a debug APK artifact on success; this is not a signed release build.)
 
 ## Current implementation commits
 
