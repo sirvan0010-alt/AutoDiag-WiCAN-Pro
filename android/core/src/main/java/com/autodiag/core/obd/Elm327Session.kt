@@ -96,7 +96,7 @@ class Elm327Session(private val transport: WiCanTransport) {
                     reader.collect { }
                 }
 
-                transport.send((command.trim() + "\r").toByteArray(Charsets.US_ASCII)).getOrThrow()
+                transport.send(ReadOnlyDiagnosticRequest.parse(command)).getOrThrow()
                 collectJob.await()
             }
 
