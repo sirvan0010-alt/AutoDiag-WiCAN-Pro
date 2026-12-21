@@ -114,8 +114,8 @@ class ObdLiveDataEngineIntegrationTest {
         override suspend fun connect(config: TransportConfig): Result<Unit> = Result.success(Unit)
         override suspend fun disconnect() = Unit
 
-        override suspend fun send(data: ByteArray): Result<Unit> {
-            val command = data.toString(Charsets.US_ASCII).trim().lowercase()
+        override suspend fun send(request: com.autodiag.core.transport.ReadOnlyDiagnosticRequest): Result<Unit> {
+            val command = request.command.lowercase()
             val response = responses[command] ?: "NO DATA"
             val bytes = (response + "\r>").toByteArray(Charsets.US_ASCII)
             if (splitResponses && bytes.size > 2) {
