@@ -24,8 +24,8 @@ class ReplayTransportTest {
         val values = mutableListOf<ByteArray>()
         val job = launch { repeat(2) { values += transport.observeIncoming().first() } }
         yield()
-        transport.send("010C\r".toByteArray())
-        transport.send("010D\r".toByteArray())
+        transport.send(ReadOnlyDiagnosticRequest.parse("010C"))
+        transport.send(ReadOnlyDiagnosticRequest.parse("010D"))
         job.join()
         assertArrayEquals("41 0C 1A F8\r>".toByteArray(), values[0])
         assertArrayEquals("41 0D 28\r>".toByteArray(), values[1])
