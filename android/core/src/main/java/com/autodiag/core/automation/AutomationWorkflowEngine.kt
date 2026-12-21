@@ -80,7 +80,8 @@ class AutomationWorkflowEngine {
         var status: WorkflowRunStatus = WorkflowRunStatus.RUNNING,
         var dueAtMs: Long? = null,
         var pendingAction: ActionExecutionRequest? = null,
-        var failureReason: String? = null
+        var failureReason: String? = null,
+        var operatorConfirmed: Boolean = false
     )
 
     private val runs = mutableMapOf<String, Run>()
@@ -150,6 +151,7 @@ class AutomationWorkflowEngine {
                         run.status = WorkflowRunStatus.WAITING_FOR_CONFIRMATION
                         return snapshot(runId, run)
                     }
+                    run.operatorConfirmed = true
                     run.stepIndex++
                 }
                 is AutomationWorkflowStep.Execute -> {
@@ -159,7 +161,7 @@ class AutomationWorkflowEngine {
                         actionId = action.actionId,
                         provider = action.provider,
                         parameters = action.parameters,
-                        operatorConfirmed = operatorConfirmed
+                        operatorConfirmed = run.operatorConfirmed || operatorConfirmed
                     )
                     run.status = WorkflowRunStatus.ACTION_READY
                     return snapshot(runId, run)
