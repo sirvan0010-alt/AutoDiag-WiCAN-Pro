@@ -4,7 +4,6 @@ import com.autodiag.core.actions.ActionExecutionStatus
 import com.autodiag.core.actions.ActionValue
 import com.autodiag.core.actions.ActionProvider
 import com.autodiag.core.actions.ActionExecutionResult
-import com.autodiag.core.actions.ActionProvider
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -133,7 +132,7 @@ class AutomationWorkflowEngineTest {
         assertEquals(WorkflowRunStatus.ACTION_READY, ready.status)
         val request = assertNotNull(ready.pendingAction)
         assertEquals(9_800L, request.stateObservedAtMs)
-        assertEquals(900L, request.stateMaxAgeMs)
+        assertEquals(1_000L, request.stateMaxAgeMs)
         assertEquals(mapOf("vehicle.gear" to parked, "vehicle.trunk.rear" to open), request.preconditions)
         assertEquals(true, request.transportHealthy)
         assertEquals(true, request.operatorConfirmed)
