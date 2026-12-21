@@ -74,7 +74,7 @@ class ActionExecutionRouter(
             if (observedAt < 0L || observedAt > nowMs || nowMs - observedAt > maxAge) {
                 return rejected(request, ActionExecutionStatus.REJECTED, "VEHICLE_STATE_STALE")
             }
-            if (request.preconditions != definition.requiredPreconditions) {
+            if (!definition.requiredPreconditions.all { (key, value) -> request.preconditions[key] == value }) {
                 return rejected(request, ActionExecutionStatus.REJECTED, "VEHICLE_PRECONDITIONS_NOT_SATISFIED")
             }
             if (!request.transportHealthy) {
