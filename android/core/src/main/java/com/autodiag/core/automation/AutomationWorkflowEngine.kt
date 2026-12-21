@@ -30,8 +30,30 @@ sealed interface AutomationWorkflowStep {
             require(maxAgeMs >= 0L)
         }
     }
+    data class RequirePrecondition(
+        val key: String,
+        val expectedValue: ActionValue,
+        val maxAgeMs: Long
+    ) : AutomationWorkflowStep {
+        init {
+            require(key.isNotBlank())
+            require(maxAgeMs >= 0L)
+        }
+    }
+    data object RequireTransportHealthy : AutomationWorkflowStep
     data object RequireOperatorConfirmation : AutomationWorkflowStep
     data class Execute(val action: ActionExecutionTemplate) : AutomationWorkflowStep
+}
+
+data class WorkflowPreconditionSignal(
+    val key: String,
+    val value: ActionValue,
+    val timestampMs: Long
+) {
+    init {
+        require(key.isNotBlank())
+        require(timestampMs >= 0L)
+    }
 }
 
 data class AutomationWorkflow(
@@ -81,7 +103,10 @@ class AutomationWorkflowEngine {
         var dueAtMs: Long? = null,
         var pendingAction: ActionExecutionRequest? = null,
         var failureReason: String? = null,
-        var operatorConfirmed: Boolean = false
+        var operatorConfirmed: Boolean = false,
+        val preconditions: MutableMap<String, ActionValue> = mutableMapOf(),
+        val preconditionFreshness: MutableMap<String, Pair<Long, Long>> = mutableMapOf(),
+        var transportHealthyRequired: Boolean = false
     )
 
     private val runs = mutableMapOf<String, Run>()
@@ -102,7 +127,9 @@ class AutomationWorkflowEngine {
         runId: String,
         nowMs: Long,
         signals: List<SemanticSignal> = emptyList(),
-        operatorConfirmed: Boolean = false
+        operatorConfirmed: Boolean = false,
+        preconditionSignals: List<WorkflowPreconditionSignal> = emptyList(),
+        transportHealthy: Boolean = false
     ): WorkflowRunSnapshot {
         require(nowMs >= 0L)
         val run = runs[runId] ?: throw IllegalArgumentException("UNKNOWN_RUN")
@@ -150,6 +177,29 @@ class AutomationWorkflowEngine {
                     }
                     run.stepIndex++
                 }
+                is AutomationWorkflowStep.RequirePrecondition -> {
+                    val signal = preconditionSignals.filter { it.key == step.key }
+                        .maxByOrNull { it.timestampMs }
+                    if (signal == null || signal.value != step.expectedValue ||
+                        signal.timestampMs > nowMs || nowMs - signal.timestampMs > step.maxAgeMs
+                    ) {
+                        run.status = WorkflowRunStatus.FAILED
+                        run.failureReason = "REQUIRED_PRECONDITION_MISSING_STALE_OR_UNSATISFIED:" + step.key
+                        return snapshot(runId, run)
+                    }
+                    run.preconditions[step.key] = signal.value
+                    run.preconditionFreshness[step.key] = signal.timestampMs to step.maxAgeMs
+                    run.stepIndex++
+                }
+                AutomationWorkflowStep.RequireTransportHealthy -> {
+                    if (!transportHealthy) {
+                        run.status = WorkflowRunStatus.FAILED
+                        run.failureReason = "TRANSPORT_UNHEALTHY"
+                        return snapshot(runId, run)
+                    }
+                    run.transportHealthyRequired = true
+                    run.stepIndex++
+                }
                 AutomationWorkflowStep.RequireOperatorConfirmation -> {
                     if (!operatorConfirmed) {
                         run.status = WorkflowRunStatus.WAITING_FOR_CONFIRMATION
@@ -159,13 +209,32 @@ class AutomationWorkflowEngine {
                     run.stepIndex++
                 }
                 is AutomationWorkflowStep.Execute -> {
+                    if (run.transportHealthyRequired && !transportHealthy) {
+                        run.status = WorkflowRunStatus.FAILED
+                        run.failureReason = "TRANSPORT_UNHEALTHY_AT_ACTION_TIME"
+                        return snapshot(runId, run)
+                    }
                     val action = step.action
+                    val observedAt = run.preconditionFreshness.values.minOfOrNull { it.first }
+                    val deadline = run.preconditionFreshness.values.minOfOrNull {
+                        Math.addExact(it.first, it.second)
+                    }
+                    if (deadline != null && nowMs > deadline) {
+                        run.status = WorkflowRunStatus.FAILED
+                        run.failureReason = "PRECONDITION_EXPIRED_BEFORE_ACTION"
+                        return snapshot(runId, run)
+                    }
+                    val effectiveMaxAge = if (observedAt != null && deadline != null) deadline - observedAt else null
                     run.pendingAction = ActionExecutionRequest(
                         requestId = runId + ":" + run.stepIndex,
                         actionId = action.actionId,
                         provider = action.provider,
                         parameters = action.parameters,
-                        operatorConfirmed = run.operatorConfirmed || operatorConfirmed
+                        operatorConfirmed = run.operatorConfirmed || operatorConfirmed,
+                        stateObservedAtMs = observedAt,
+                        stateMaxAgeMs = effectiveMaxAge,
+                        preconditions = run.preconditions.toMap(),
+                        transportHealthy = transportHealthy
                     )
                     run.status = WorkflowRunStatus.ACTION_READY
                     return snapshot(runId, run)
