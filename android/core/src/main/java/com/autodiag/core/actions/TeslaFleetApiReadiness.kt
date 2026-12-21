@@ -22,12 +22,14 @@ data class TeslaFleetApiReadiness(
  */
 object TeslaFleetApiReadinessEvaluator {
     private const val TOKEN_SAFETY_WINDOW_MS = 60_000L
-    private val DATA_SCOPES = setOf("openid", "vehicle_device_data")
+    private val DATA_SCOPES = setOf("openid", "offline_access", "vehicle_device_data")
     private val COMMAND_SCOPES = setOf("vehicle_cmds")
 
     fun evaluate(state: TeslaFleetApiAuthorizationState, nowEpochMs: Long): TeslaFleetApiReadiness {
         val blockers = mutableListOf<String>()
-        if (nowEpochMs <= 0L || state.accessTokenExpiresAtEpochMs <= nowEpochMs ||
+        if (nowEpochMs <= 0L) {
+            blockers += "INVALID_CURRENT_TIME"
+        } else if (state.accessTokenExpiresAtEpochMs <= nowEpochMs ||
             state.accessTokenExpiresAtEpochMs - nowEpochMs <= TOKEN_SAFETY_WINDOW_MS
         ) blockers += "ACCESS_TOKEN_EXPIRED_OR_NEAR_EXPIRY"
         if (!state.grantedScopes.containsAll(DATA_SCOPES)) blockers += "VEHICLE_DATA_SCOPE_MISSING"
