@@ -28,6 +28,28 @@ class BleHidInputAdapterTest {
     }
 
     @Test
+    fun eventCounterResumesFromDurableStoreValue() {
+        val adapter = BleHidInputAdapter(
+            listOf(
+                HidButtonDeviceProfile(
+                    deviceId = "paired-remote-2",
+                    profileId = "remote",
+                    usageMappings = mapOf(HidUsage(0x0C, 0x00E9) to ButtonGesture.SINGLE_PRESS),
+                    revision = 2
+                )
+            ),
+            initialCounter = { deviceId -> if (deviceId == "paired-remote-2") 41L else null }
+        )
+        val event = adapter.onUsage(
+            "paired-remote-2",
+            HidUsage(0x0C, 0x00E9),
+            true,
+            1_800_000_000_002
+        ).event!!
+        assertEquals(42L, event.monotonicCounter)
+    }
+
+    @Test
     fun unknownDeviceAndUnmappedUsageAreRejected() {
         val adapter = BleHidInputAdapter(emptyList())
         assertEquals(
