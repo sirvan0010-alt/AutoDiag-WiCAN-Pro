@@ -19,7 +19,6 @@ class GitHubDiagnosticDataProvider(
     private var ecus = emptyList<EcuDataDefinition>()
     private var signals = emptyList<SignalDataDefinition>()
     private var dtcs = emptyList<DtcDataDefinition>()
-    private var decoderCandidates = emptyList<SignalDecoderDefinition>()
 
     override suspend fun findVehicle(vin: String): VehicleDataDefinition? = withContext(Dispatchers.IO) {
         loadIfNeeded(); vehicles.firstOrNull { it.vin.equals(vin, true) }
@@ -35,12 +34,6 @@ class GitHubDiagnosticDataProvider(
     override suspend fun findDtc(code: String): DtcDataDefinition? = withContext(Dispatchers.IO) {
         loadIfNeeded(); dtcs.firstOrNull { it.code.equals(code, true) }
     }
-    override suspend fun findDecoderCandidates(request: String, variantId: String?): List<SignalDecoderDefinition> = withContext(Dispatchers.IO) {
-        loadIfNeeded()
-        val normalized = request.replace(" ", "").uppercase()
-        decoderCandidates.filter { it.request.equals(normalized, true) && (variantId == null || it.variantId.equals(variantId, true)) }
-    }
-
     @Synchronized private fun loadIfNeeded() {
         if (loaded) return
         val manifest = JSONObject(http.get(url("manifest.json")))
@@ -50,35 +43,9 @@ class GitHubDiagnosticDataProvider(
         if ((r?.optInt("signals", 0) ?: 0) > 0) signals = parseSignals(http.get(url("data/signals.json")))
         if ((r?.optInt("dtc", 0) ?: 0) > 0) dtcs = parseDtcs(http.get(url("data/dtc.json")))
 
-        val declaredCandidateCount = r?.optInt("candidates", 0) ?: 0
-        if (declaredCandidateCount > 0) {
-            val candidateFiles = manifest.optJSONArray("candidateFiles")
-                ?: manifest.optJSONArray("canonicalCandidateFiles")
-                ?: throw IllegalStateException(
-                    "manifest.json declares records.candidates=$declaredCandidateCount but has no " +
-                        "\"candidateFiles\" or \"canonicalCandidateFiles\" array. The candidate file list must be data-driven from manifest.json."
-                )
-            if (candidateFiles.length() != declaredCandidateCount) {
-                throw IllegalStateException(
-                    "manifest.json records.candidates=$declaredCandidateCount but candidate file list has ${candidateFiles.length()} entries"
-                )
-            }
-            val errors = mutableListOf<String>()
-            val loadedCandidates = mutableListOf<SignalDecoderDefinition>()
-            for (i in 0 until candidateFiles.length()) {
-                val file = candidateFiles.getString(i)
-                val result = runCatching { DiagnosticCatalogParser.decoderCandidates(http.get(url(file))) }
-                result.onSuccess { loadedCandidates.addAll(it) }
-                result.onFailure { errors += "$file: ${it.message}" }
-            }
-            if (errors.isNotEmpty()) {
-                throw IllegalStateException(
-                    "Failed to load ${errors.size}/${candidateFiles.length()} candidate file(s):\n" +
-                        errors.joinToString("\n") { "  - $it" }
-                )
-            }
-            decoderCandidates = loadedCandidates
-        }
+        // Candidate files are evidence/replay material only. The diagnostic-data
+        // manifest explicitly keeps them outside production records until runtime
+        // promotion gates pass, so this provider must not load or expose them.
         loaded = true
     }
     private fun url(path: String) = baseUrl.trimEnd('/') + "/" + path
