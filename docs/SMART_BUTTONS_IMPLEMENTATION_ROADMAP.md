@@ -219,3 +219,9 @@ No green CI, APK, or real-device test is claimed.
 - The request is made once and recorded in app-private preferences. If the user denies it, the app does not repeatedly show permission dialogs; BLE discovery remains unavailable until the user changes the permission in Android app settings. The UI provides a direct settings shortcut.
 - Network/Wi-Fi permissions in the manifest are normal permissions and do not produce runtime permission dialogs. No unrelated camera, microphone, contacts, SMS, or location permission is requested on Android 12+.
 - Android may group or split system UI according to OS version/vendor; the app can issue one combined request but cannot force the OS to render exactly one visual dialog.
+
+
+### Permission-flow hardening — 2026-12-21
+- The one-time BLE permission request flag is now persisted only after Android returns the permission-result callback. If the process is terminated while the system dialog is still pending, the next launch can safely offer the initial request again; after a completed grant/denial result, the app does not automatically repeat it.
+- Commit: `82ec16d557b30d6dc294c9a1815cdfd88a96cdd6`.
+- This is a source change only; Android CI must pass before the flow is treated as build-verified.
