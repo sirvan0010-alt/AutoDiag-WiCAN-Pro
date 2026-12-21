@@ -21,6 +21,10 @@ class BleHidInputAdapterTest {
         assertEquals(ButtonGesture.SINGLE_PRESS, event.gesture)
         assertEquals(1L, event.monotonicCounter)
         assertNull(result.rejection)
+
+        val release = adapter.onUsage("paired-remote-1", HidUsage(0x0C, 0x00E9), false, 1_800_000_000_001)
+        assertEquals(ButtonGesture.RELEASE, assertNotNull(release.event).gesture)
+        assertEquals(2L, release.event!!.monotonicCounter)
     }
 
     @Test
