@@ -1,0 +1,34 @@
+package com.autodiag.core.buttons
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class BleHidInputAdapterTest {
+    @Test
+    fun allowlistedUsageProducesOnlySemanticEvent() {
+        val adapter = BleHidInputAdapter(listOf(
+            HidButtonDeviceProfile(
+                deviceId = "paired-remote-1",
+                profileId = "remote",
+                usageMappings = mapOf(HidUsage(0x0C, 0x00E9) to ButtonGesture.SINGLE_PRESS),
+                revision = 1
+            )
+        ))
+        val result = adapter.onUsage("paired-remote-1", HidUsage(0x0C, 0x00E9), true, 1_800_000_000_000)
+        val event = assertNotNull(result.event)
+        assertEquals(ButtonGesture.SINGLE_PRESS, event.gesture)
+        assertEquals(1L, event.monotonicCounter)
+        assertNull(result.rejection)
+    }
+
+    @Test
+    fun unknownDeviceAndUnmappedUsageAreRejected() {
+        val adapter = BleHidInputAdapter(emptyList())
+        assertEquals(
+            HidInputRejection.DEVICE_NOT_ALLOWLISTED,
+            adapter.onUsage("unknown", HidUsage(0x0C, 0x00E9), true, 1_800_000_000_000).rejection
+        )
+    }
+}
