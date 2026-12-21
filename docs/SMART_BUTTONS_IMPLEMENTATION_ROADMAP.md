@@ -31,8 +31,8 @@
 - [x] Confirm Android Gradle module inclusion and identify the active automation package.
 - [x] Confirm the existing evaluator blocks write actions.
 - [ ] Inspect all CI workflows, scripts and build entry points before classifying root `src/` as dormant.
-- [ ] Inventory every CAN TX-capable method and its callers.
-- [ ] Run baseline Android unit tests/build and record exact commit SHA + results. (CI is currently failing; see latest run status below.)
+- [x] Inventory active Android CAN/diagnostic TX surfaces and callers: WiCanTransport.send(ByteArray) was generic; Elm327Session accepted arbitrary text; IsoTpSession exposed an injected CAN-frame sender but has no active caller; SLCAN codec serialization has no live TX caller.
+- [ ] Run baseline Android unit tests/build and record exact commit SHA + results. (CI is still being repaired; no green run confirmed.) (CI is currently failing; see latest run status below.)
 
 ### Phase 1 — command boundary and typed action model
 - [x] Add an isolated, default-deny Verified CAN policy gate with no raw-frame payload surface.
@@ -40,7 +40,7 @@
 - [x] Add provider-neutral typed action definitions and an initial capability catalogue; physical actions remain unavailable.
 - [x] Add versioned semantic button profile/event models, replay checks and action-registry validation.
 - [x] Add WiCAN PRO firmware identity/API-level and health JSON parsers for documented read-only endpoints.
-- [ ] Run Android unit tests/build and fix any compile or test failures. (In progress; prior CI failures exposed unrelated stale imports and type mismatches.)
+- [ ] Run Android unit tests/build and fix any compile or test failures. (In progress; latest changes are queued/running in CI.)
 - [x] Add provider-neutral action definitions, typed parameter schemas, capability state and action results.
 - [x] Add tests proving the executor contract exposes no generic raw-frame/payload method.
 - [x] Add simulator-only command execution contract; no physical TX.
@@ -56,14 +56,15 @@
 ### Phase 3 — WiCAN PRO and MQTT
 - [ ] Record exact device firmware version, hardware revision, active bus mapping and configured interfaces (requires live connection to the user's adapter).
 - [x] Select a narrow documented firmware-6 transport contract: pinned HTTPS; no HTTP downgrade.
-- [x] Implement read-only identity/health API orchestration and Android TLS certificate pinning. Device connection and real hardware response remain untested.
+- [x] Implement read-only identity/health API orchestration, Android TLS certificate pinning and Android Keystore token vault. Device connection and real hardware response remain untested.
 - [ ] Implement passive CAN capture and read-only vehicle-state acquisition first.
 - [ ] Add MQTT over TLS, per-device credentials, event IDs, deduplication, stale/replay rejection and Home Assistant integration.
 - [ ] Keep J2534 and raw transmit tools outside normal action flows.
 
 ### Phase 4 — automation engine
-- [ ] Extend the authoritative engine with typed event triggers and multiple ordered actions.
-- [ ] Add timers, debounce, hysteresis, cancellation, idempotency and quiet hours.
+- [x] Add an ordered workflow runtime that emits only typed semantic action requests.
+- [x] Add deterministic delay steps, fresh-signal preconditions, explicit confirmation, cancellation and action-result correlation.
+- [ ] Add typed event triggers, debounce, hysteresis, idempotency and quiet hours.
 - [ ] Add durable versioned persistence, atomic writes, corruption detection and backup/restore.
 - [ ] Preserve data-quality gates and dry-run/replay parity.
 - [ ] Add an editor and auditable execution history.
@@ -163,3 +164,40 @@ The latest CI run observed during this update is `50707724446` on commit `7e5830
 - No CAN transmit implementation or approved CAN command exists.
 - Rear-trunk close remains unavailable; unattended closure remains disabled.
 - CI has not yet been confirmed green; no APK release artifact is claimed.
+
+
+## Progress update — 2026-12-21 (continued)
+
+### Transport safety boundary
+The active Android transport was audited beyond the new button layer. The former public WiCanTransport.send(ByteArray) allowed arbitrary bytes, and Elm327Session.command(String) passed arbitrary text through. These have now been narrowed:
+- WiCanTransport.send accepts only ReadOnlyDiagnosticRequest.
+- The request parser allows a small explicit ELM adapter command allowlist and read-only OBD services (01/02/03/05/06/07/09/0A); OBD clear/control services, UDS write/programming services, arbitrary AT commands and raw frames are rejected.
+- TcpWiCanTransport permits outbound requests only in ELM327 mode. SLCAN_RAW is receive-only.
+- IsoTpSession, the only active-core class with an injected CanFrame sender, is now internal and has no discovered production caller.
+- The root legacy core/ and src/ trees are not included in android/settings.gradle.kts; the active Android build includes only :app, :core, and :simulator. Their separate legacy code still needs a dedicated archival/build-entrypoint review before being classified as dormant.
+
+### Additional implemented files
+- ActionExecution.kt: typed semantic action request/result, exact-provider routing, parameter/confirmation validation, simulator-only executor.
+- AutomationWorkflowEngine.kt: ordered delay/precondition/confirmation/action state machine with cancellation and action-result matching. It is currently in-memory only.
+- ButtonProfileCodec.kt: deterministic profile JSON, SHA-256 profile identity and read-back verification; durable replay-store interface added.
+- BleHidInputAdapter.kt: allowlisted HID usage to semantic gesture conversion; Android BLE bond/scan integration remains pending.
+- WiCanProReadOnlyClient.kt and AndroidPinnedHttpsTransport.kt: fixed GET-only API, user-approved certificate pin, per-app token and actual TLS leaf-certificate pin check.
+- AndroidWiCanTokenVault.kt: AES-GCM token storage backed by Android Keystore.
+- ReadOnlyDiagnosticRequest.kt: strict read-only ELM command allowlist replacing generic byte-array TX.
+
+### Tesla Fleet API findings
+Official Tesla documentation confirms:
+- Third-party access uses OAuth bearer tokens and scopes such as vehicle_device_data and vehicle_cmds.
+- Vehicle commands require a virtual key installed on the vehicle; commands are signed with the corresponding private key. Tesla recommends its Vehicle Command Proxy / Vehicle Command Protocol path rather than assuming unsigned legacy REST commands will work.
+- The virtual-key public key must be hosted at the app's registered domain's /.well-known/appspecific/com.tesla.3p.public-key.pem path, and the user must pair it to the vehicle.
+- Fleet API is region-specific; Czechia is listed under Europe.
+- No OAuth, virtual-key registration/pairing, signing, or live command is implemented yet. Do not mark the Tesla trunk action available until those prerequisites and exact command/read-back semantics are tested.
+Official references: https://developer.tesla.com/docs/fleet-api/authentication/overview ; https://developer.tesla.com/docs/fleet-api/virtual-keys/developer-guide ; https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands ; https://developer.tesla.com/docs/fleet-api/getting-started/regions-countries
+
+### Current CI
+Latest CI for the most recent source commit is still being processed by GitHub Actions. Earlier failures were traced to:
+- stale DtcKnowledgeEntry test usage;
+- invalid ByteArray test literals;
+- a Compose drawLine call missing its color parameter;
+- further compilation checks required after the typed transport interface change.
+No green CI, APK, or real-device test is claimed.
