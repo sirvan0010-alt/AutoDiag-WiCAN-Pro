@@ -23,7 +23,9 @@ class PersistentButtonEventReplayGuardTest {
         eventId = id,
         monotonicCounter = counter,
         gesture = ButtonGesture.SINGLE_PRESS,
-        occurredAtEpochMs = 1_800_000_000_000 + counter
+        occurredAtEpochMs = 1_800_000_000_000 + counter,
+        profileId = "daily",
+        profileRevision = 1L
     )
 
     private class FakeStore : ButtonReplayStateStore {
