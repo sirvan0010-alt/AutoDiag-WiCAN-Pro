@@ -71,11 +71,15 @@ data class ActionDefinition(
     val parameters: List<ActionParameter> = emptyList(),
     val requiresFreshVehicleState: Boolean = false,
     val requiresExplicitConfirmation: Boolean = false,
+    val requiredPreconditions: Map<String, ActionValue> = emptyMap(),
     val unavailableReason: String? = null
 ) {
     init {
         require(id.isNotBlank()) { "action id is required" }
         require(title.isNotBlank()) { "action title is required" }
+        require(!requiresFreshVehicleState || requiredPreconditions.isNotEmpty()) {
+            "fresh-state actions must declare typed required preconditions"
+        }
         require(parameters.map { it.key }.distinct().size == parameters.size) {
             "parameter keys must be unique"
         }
@@ -134,6 +138,10 @@ object InitialActionCatalogue {
                 risk = ActionRisk.PHYSICAL_MOVEMENT,
                 requiresFreshVehicleState = true,
                 requiresExplicitConfirmation = true,
+                requiredPreconditions = mapOf(
+                    "vehicle.gear" to ActionValue.EnumValue("PARK"),
+                    "vehicle.trunk.rear" to ActionValue.EnumValue("OPEN")
+                ),
                 unavailableReason = "Fleet API authorization, exact command semantics and read-back are not yet integrated."
             ),
             ActionDefinition(
@@ -144,6 +152,10 @@ object InitialActionCatalogue {
                 risk = ActionRisk.PHYSICAL_MOVEMENT,
                 requiresFreshVehicleState = true,
                 requiresExplicitConfirmation = true,
+                requiredPreconditions = mapOf(
+                    "vehicle.gear" to ActionValue.EnumValue("PARK"),
+                    "vehicle.trunk.rear" to ActionValue.EnumValue("OPEN")
+                ),
                 unavailableReason = "No command is approved for the exact vehicle software and bus."
             )
         )
