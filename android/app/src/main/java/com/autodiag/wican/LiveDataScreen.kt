@@ -28,10 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import com.autodiag.core.obd.LiveDataPoint
-import com.autodiag.core.obd.MeasurementAvailability
-import com.autodiag.core.obd.MeasurementOrigin
-import com.autodiag.core.obd.VerificationState
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
