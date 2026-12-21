@@ -8,7 +8,7 @@ import kotlinx.coroutines.delay
  * Address-bound ISO-TP session. It deliberately has no socket dependency:
  * callers provide CAN TX and feed received frames back through accept().
  */
-class IsoTpSession(
+internal class IsoTpSession(
     val txId: Long,
     val rxId: Long,
     private val sendFrame: suspend (CanFrame) -> Unit,
