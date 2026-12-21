@@ -50,7 +50,7 @@
 - [x] Implement local simulator and profile validator.
 - [x] Add core BLE HID usage-to-semantic-event adapter with paired-device allowlist model. Android BLE scan/bond enforcement and physical-device integration remain pending.
 - [x] Specify secure BLE GATT provisioning and USB-C PC configuration protocol (architecture only; hardware-specific UUIDs and framing remain pending).
-- [ ] Add durable replay protection, device identity, profile hash/read-back and rollback tests. (Profile SHA-256/read-back codec and durable replay-store contract added; concrete persistent Android store and rollback tests remain pending.)
+- [ ] Complete replay protection, device identity, profile hash/read-back and rollback tests. (Implemented: canonical SHA-256 profile codec, atomic profile storage with explicit corruption states, SQLite durable replay counters/event-ID deduplication, and counter restoration. Pending: device-side counter persistence and end-to-end rollback tests.)
 - [ ] Evaluate exact hardware SKUs only after confirming chipset, open firmware, USB data, BLE profile and battery/power.
 
 ### Phase 3 — WiCAN PRO and MQTT
@@ -198,7 +198,7 @@ Official Tesla documentation confirms:
 Official references: https://developer.tesla.com/docs/fleet-api/authentication/overview ; https://developer.tesla.com/docs/fleet-api/virtual-keys/developer-guide ; https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands ; https://developer.tesla.com/docs/fleet-api/getting-started/regions-countries
 
 ### Current CI
-Latest CI for the most recent source commit is still being processed by GitHub Actions. CI now compiles the simulator library as well as core tests and the app. Earlier failures were traced to:
+Latest CI for the most recent source commit is still queued/running in GitHub Actions. CI now compiles the simulator library as well as core tests and the app, and uploads a debug APK only after a successful build. Earlier failures were traced to:
 - stale DtcKnowledgeEntry test usage;
 - invalid ByteArray test literals;
 - a Compose drawLine call missing its color parameter;
