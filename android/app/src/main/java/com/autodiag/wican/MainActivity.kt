@@ -90,7 +90,9 @@ class MainActivity : ComponentActivity() {
                     if (missing.isEmpty()) {
                         permissionPrefs.edit().putBoolean("initial_ble_permission_request_done", true).apply()
                     } else if (!alreadyAsked) {
-                        permissionPrefs.edit().putBoolean("initial_ble_permission_request_done", true).apply()
+                        // Persist only after the system permission result callback returns.
+                        // If the process is killed before the dialog completes, the request
+                        // can safely be offered again on the next launch.
                         blePermissionLauncher.launch(missing.toTypedArray())
                     } else {
                         permissionMessage = "Některá oprávnění chybí. Automaticky se na ně znovu ptát nebudeme; můžete je povolit v nastavení aplikace."
