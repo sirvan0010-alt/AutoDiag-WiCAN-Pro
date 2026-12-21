@@ -51,7 +51,7 @@
 - [x] Define versioned device/profile/gesture/event schema.
 - [x] Implement local simulator and profile validator.
 - [x] Add core BLE HID usage-to-semantic-event adapter with paired-device allowlist model and counter restoration from persistent replay state.
-- [x] Add Android runtime permission request flow: Android 12+ requests BLUETOOTH_SCAN and BLUETOOTH_CONNECT only when the user starts BLE discovery; Android 8–11 requests ACCESS_FINE_LOCATION at that same point.
+- [x] Add a one-time first-launch runtime permission flow: Android 12+ requests BLUETOOTH_SCAN and BLUETOOTH_CONNECT together; Android 8–11 requests ACCESS_FINE_LOCATION. The app records that the initial request was made, never automatically repeats a denied request, and links to app settings when permissions are missing. Android controls the exact system-dialog grouping.
 - [x] Add bounded 12-second Android BLE discovery, visible device list and explicit local selection, prioritizing advertisements containing HID service UUID 0x1812. Discovery/selection only; no GATT connection, bond verification or HID report ingestion yet.
 - [x] Specify secure BLE GATT provisioning and USB-C PC configuration protocol (architecture only; hardware-specific UUIDs and framing remain pending).
 - [x] Implement atomic profile storage with explicit missing/corrupt/unsupported results, canonical SHA-256/read-back verification, SQLite durable replay counters/event-ID deduplication and counter restoration.
@@ -211,3 +211,11 @@ Latest CI for the most recent source commit is queued/running in GitHub Actions;
 - a Compose drawLine call missing its color parameter;
 - further compilation checks required after the typed transport interface change.
 No green CI, APK, or real-device test is claimed.
+
+
+### Permission UX update — 2026-12-21
+
+- The first launch requests all runtime permissions required for BLE discovery in one `RequestMultiplePermissions` operation. On Android 12+ the app requests SCAN and CONNECT together; on Android 8–11 it requests legacy location permission (legacy Bluetooth declarations are install-time normal permissions).
+- The request is made once and recorded in app-private preferences. If the user denies it, the app does not repeatedly show permission dialogs; BLE discovery remains unavailable until the user changes the permission in Android app settings. The UI provides a direct settings shortcut.
+- Network/Wi-Fi permissions in the manifest are normal permissions and do not produce runtime permission dialogs. No unrelated camera, microphone, contacts, SMS, or location permission is requested on Android 12+.
+- Android may group or split system UI according to OS version/vendor; the app can issue one combined request but cannot force the OS to render exactly one visual dialog.
