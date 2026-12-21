@@ -1,5 +1,6 @@
 package com.autodiag.core.diagnostic
 
+import com.autodiag.core.transport.ReadOnlyDiagnosticRequest
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
@@ -37,8 +38,9 @@ class DiagnosticCapturingTransport(
     private val store: DiagnosticCaptureStore,
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) : WiCanTransport by delegate {
-    override suspend fun send(data: ByteArray): Result<Unit> {
-        val result = delegate.send(data)
+    override suspend fun send(request: ReadOnlyDiagnosticRequest): Result<Unit> {
+        val data = request.toWireBytes()
+        val result = delegate.send(request)
         if (result.isSuccess) {
             store.append(
                 DiagnosticCaptureRecord(
