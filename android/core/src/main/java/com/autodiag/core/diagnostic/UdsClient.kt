@@ -3,7 +3,7 @@ package com.autodiag.core.diagnostic
 import com.autodiag.core.can.CanFrame
 
 /** Thin UDS request/response layer over one address-bound ISO-TP session. */
-class UdsClient(private val session: IsoTpSession) {
+internal class UdsClient(private val session: IsoTpSession) {
     private var outstanding: Uds.Request? = null
 
     suspend fun request(service: Int, payload: ByteArray = byteArrayOf()): Result<Unit> {
