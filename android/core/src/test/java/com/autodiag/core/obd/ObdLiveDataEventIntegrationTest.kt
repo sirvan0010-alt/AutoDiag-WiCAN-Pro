@@ -48,7 +48,7 @@ class ObdLiveDataEventIntegrationTest {
         override suspend fun connect(config: TransportConfig): Result<Unit> = Result.success(Unit)
         override suspend fun disconnect() = Unit
 
-        override suspend fun send(data: ByteArray): Result<Unit> {
+        override suspend fun send(request: com.autodiag.core.transport.ReadOnlyDiagnosticRequest): Result<Unit> {
             incoming.emit((response + "\r>").toByteArray(Charsets.US_ASCII))
             return Result.success(Unit)
         }
