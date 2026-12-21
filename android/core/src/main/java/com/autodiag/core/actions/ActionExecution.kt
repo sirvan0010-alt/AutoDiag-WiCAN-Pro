@@ -71,7 +71,7 @@ class ActionExecutionRouter(
                 ?: return rejected(request, ActionExecutionStatus.REJECTED, "VEHICLE_STATE_TIMESTAMP_MISSING")
             val maxAge = request.stateMaxAgeMs
                 ?: return rejected(request, ActionExecutionStatus.REJECTED, "VEHICLE_STATE_MAX_AGE_MISSING")
-            if (observedAt > nowMs || nowMs - observedAt > maxAge) {
+            if (observedAt < 0L || observedAt > nowMs || nowMs - observedAt > maxAge) {
                 return rejected(request, ActionExecutionStatus.REJECTED, "VEHICLE_STATE_STALE")
             }
             if (request.preconditions != definition.requiredPreconditions) {
