@@ -1,6 +1,7 @@
 package com.autodiag.simulator
 
 import com.autodiag.core.transport.ConnectionState
+import com.autodiag.core.transport.ReadOnlyDiagnosticRequest
 import com.autodiag.core.transport.TransportConfig
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +23,7 @@ class SimulatorTransport : WiCanTransport {
 
     override suspend fun disconnect() { _state = ConnectionState.DISCONNECTED }
 
-    override suspend fun send(data: ByteArray): Result<Unit> {
+    override suspend fun send(request: ReadOnlyDiagnosticRequest): Result<Unit> {
         if (_state != ConnectionState.CONNECTED) {
             return Result.failure(IllegalStateException("Simulator není připojen."))
         }
