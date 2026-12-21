@@ -126,6 +126,7 @@ fun LiveDataScreen(onBack: () -> Unit) {
 @Composable
 private fun Sparkline(history: List<List<Double>>, index: Int) {
     val values = history.mapNotNull { it.getOrNull(index) }
+    val lineColor = MaterialTheme.colorScheme.primary
     Canvas(Modifier.fillMaxWidth().height(64.dp)) {
         if (values.size < 2) return@Canvas
         val min = values.minOrNull() ?: return@Canvas
@@ -137,7 +138,7 @@ private fun Sparkline(history: List<List<Double>>, index: Int) {
             val x2 = i * step
             val y1 = size.height - ((values[i - 1] - min) / range * size.height).toFloat()
             val y2 = size.height - ((values[i] - min) / range * size.height).toFloat()
-            drawLine(Offset(x1, y1), Offset(x2, y2), strokeWidth = 3f)
+            drawLine(color = lineColor, start = Offset(x1, y1), end = Offset(x2, y2), strokeWidth = 3f)
         }
     }
 }
