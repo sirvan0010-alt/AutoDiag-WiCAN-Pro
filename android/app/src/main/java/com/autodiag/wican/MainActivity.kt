@@ -1,7 +1,12 @@
 package com.autodiag.wican
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +45,9 @@ import com.autodiag.core.capability.VinAudit
 import com.autodiag.core.discovery.WiCanMdnsDiscovery
 import com.autodiag.core.transport.TransportMode
 import com.autodiag.wican.ui.components.InfoTooltip
+import com.autodiag.wican.wican.AndroidBleHidScanner
+import com.autodiag.wican.wican.BleDiscoveredDevice
+import com.autodiag.wican.wican.BleScanState
 import com.autodiag.wican.ui.components.WiCanProtocolCard
 import com.autodiag.wican.ui.theme.AutoDiagTheme
 import com.autodiag.wican.viewmodel.ConnectionPhase
@@ -53,12 +61,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val discovery = WiCanMdnsDiscovery(this)
+        val bleScanner = AndroidBleHidScanner(this)
         setContent {
             AutoDiagTheme {
                 val conn by connectionViewModel.uiState.collectAsState()
+                val blePermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) { grants -> if (grants.values.all { it }) bleScanner.start() }
+                val requestBleScan = {
+                    val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                    val missing = required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                    if (missing.isEmpty()) bleScanner.start() else blePermissionLauncher.launch(missing.toTypedArray())
+                }
                 if (conn.phase == ConnectionPhase.IDLE) {
                     DiscoveryScreen(
                         discovery,
+                        bleScanner = bleScanner,
+                        onRequestBleScan = requestBleScan,
+                        onStopBleScan = { bleScanner.stop() },
                         onConnectElm = { host, port -> connectionViewModel.connectElm327(host, port) },
                         onConnectSlcan = { host, port -> connectionViewModel.connectSlcan(host, port) },
                         onConnectSimulator = { connectionViewModel.connectSimulator() }
@@ -87,6 +107,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DiscoveryScreen(
     discovery: WiCanMdnsDiscovery,
+    bleScanner: AndroidBleHidScanner,
+    onRequestBleScan: () -> Unit,
+    onStopBleScan: () -> Unit,
     onConnectElm: (String, Int) -> Unit,
     onConnectSlcan: (String, Int) -> Unit,
     onConnectSimulator: () -> Unit
@@ -94,12 +117,14 @@ private fun DiscoveryScreen(
     val devices by discovery.devices.collectAsState()
     val state by discovery.state.collectAsState()
     val error by discovery.error.collectAsState()
+    val bleDevices by bleScanner.devices.collectAsState()
+    val bleState by bleScanner.state.collectAsState()
     var manualIp by remember { mutableStateOf("") }
     var timedOut by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         discovery.start(preferWiCanOnly = false)
-        onDispose { discovery.stop() }
+        onDispose { discovery.stop(); onStopBleScan() }
     }
     LaunchedEffect(Unit) {
         timedOut = false
@@ -141,6 +166,9 @@ private fun DiscoveryScreen(
                 }
             }
             item {
+                BleHidDiscoveryCard(bleDevices, bleState, onRequestBleScan, onStopBleScan)
+            }
+            item {
                 WiCanProtocolCard(onSelect = { mode ->
                     val device = devices.firstOrNull()
                     when (mode) {
@@ -180,6 +208,31 @@ private fun DiscoveryScreen(
                         Button(onClick = onConnectSimulator, modifier = Modifier.fillMaxWidth()) { Text("Připojit simulátor") }
                     }
                 }
+            }
+        }
+    }
+}
+
+ @Composable
+private fun BleHidDiscoveryCard(
+    devices: List<BleDiscoveredDevice>, state: BleScanState, onScan: () -> Unit, onStop: () -> Unit
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Bluetooth tlačítka (BLE HID)", style = MaterialTheme.typography.titleMedium)
+            Text("Oprávnění se vyžádá až po stisknutí vyhledávání. Skenování trvá nejvýše 12 sekund. Zatím se pouze zobrazí zařízení; připojení ani ovládání vozidla se neprovádí.", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onScan, enabled = state !is BleScanState.Scanning) { Text("Vyhledat BLE zařízení") }
+                if (state is BleScanState.Scanning) OutlinedButton(onClick = onStop) { Text("Zastavit") }
+            }
+            Text(when (state) {
+                BleScanState.Idle -> "Stav: připraveno"
+                BleScanState.Scanning -> "Stav: vyhledávám…"
+                BleScanState.Complete -> "Stav: dokončeno"
+                is BleScanState.Error -> "Chyba: " + state.message
+            }, style = MaterialTheme.typography.bodySmall)
+            devices.forEach { device ->
+                Text((device.name ?: "Neznámé BLE zařízení") + " · " + device.address + " · RSSI " + device.rssi + " dBm" + if (device.advertisesHidService) " · HID service 0x1812" else " · HID nepotvrzen", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
