@@ -40,8 +40,8 @@ data class ProgrammableButtonEvent(
     val monotonicCounter: Long,
     val gesture: ButtonGesture,
     val occurredAtEpochMs: Long,
-    val profileId: String? = null,
-    val profileRevision: Long? = null
+    val profileId: String,
+    val profileRevision: Long
 ) {
     init {
         require(schemaVersion == CURRENT_EVENT_SCHEMA_VERSION) {
@@ -51,9 +51,8 @@ data class ProgrammableButtonEvent(
         require(eventId.isNotBlank()) { "eventId is required" }
         require(monotonicCounter >= 0L) { "monotonicCounter must be non-negative" }
         require(occurredAtEpochMs > 0L) { "occurredAtEpochMs must be positive" }
-        require((profileId == null) == (profileRevision == null)) { "profile identity fields must be supplied together" }
-        require(profileId == null || profileId.isNotBlank()) { "profileId must not be blank" }
-        require(profileRevision == null || profileRevision >= 0L) { "profileRevision must be non-negative" }
+        require(profileId.isNotBlank()) { "profileId must not be blank" }
+        require(profileRevision >= 0L) { "profileRevision must be non-negative" }
     }
 
     companion object {
