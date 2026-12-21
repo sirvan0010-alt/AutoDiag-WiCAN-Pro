@@ -32,7 +32,7 @@
 - [x] Confirm the existing evaluator blocks write actions.
 - [ ] Inspect all CI workflows, scripts and build entry points before classifying root `src/` as dormant.
 - [ ] Inventory every CAN TX-capable method and its callers.
-- [ ] Run baseline Android unit tests/build and record exact commit SHA + results.
+- [ ] Run baseline Android unit tests/build and record exact commit SHA + results. (CI is currently failing; see latest run status below.)
 
 ### Phase 1 — command boundary and typed action model
 - [x] Add an isolated, default-deny Verified CAN policy gate with no raw-frame payload surface.
@@ -40,23 +40,24 @@
 - [x] Add provider-neutral typed action definitions and an initial capability catalogue; physical actions remain unavailable.
 - [x] Add versioned semantic button profile/event models, replay checks and action-registry validation.
 - [x] Add WiCAN PRO firmware identity/API-level and health JSON parsers for documented read-only endpoints.
-- [ ] Run Android unit tests/build and fix any compile or test failures.
-- [ ] Add provider-neutral action definitions, typed parameter schemas, capability state and action results.
-- [ ] Add tests proving automation/UI cannot obtain a generic raw-frame sender.
-- [ ] Add simulator-only command execution contract; no physical TX.
+- [ ] Run Android unit tests/build and fix any compile or test failures. (In progress; prior CI failures exposed unrelated stale imports and type mismatches.)
+- [x] Add provider-neutral action definitions, typed parameter schemas, capability state and action results.
+- [x] Add tests proving the executor contract exposes no generic raw-frame/payload method.
+- [x] Add simulator-only command execution contract; no physical TX.
 
 ### Phase 2 — button foundation
-- [ ] Define versioned device/profile/gesture/event schema.
-- [ ] Implement local simulator and profile validator.
-- [ ] Add BLE HID input adapter and Android allowlist.
+- [x] Define versioned device/profile/gesture/event schema.
+- [x] Implement local simulator and profile validator.
+- [x] Add core BLE HID usage-to-semantic-event adapter with paired-device allowlist model. Android BLE scan/bond enforcement and physical-device integration remain pending.
 - [ ] Specify secure BLE GATT provisioning and USB-C PC configuration protocol.
-- [ ] Add replay protection, device identity, profile hash/read-back and rollback tests.
+- [ ] Add durable replay protection, device identity, profile hash/read-back and rollback tests. (Profile SHA-256/read-back codec and durable replay-store contract added; concrete persistent Android store and rollback tests remain pending.)
 - [ ] Evaluate exact hardware SKUs only after confirming chipset, open firmware, USB data, BLE profile and battery/power.
 
 ### Phase 3 — WiCAN PRO and MQTT
-- [ ] Record exact device firmware version, hardware revision, active bus mapping and configured interfaces.
-- [ ] Select the narrowest documented local transport for that exact firmware.
-- [ ] Implement passive capture and read-only state acquisition first.
+- [ ] Record exact device firmware version, hardware revision, active bus mapping and configured interfaces (requires live connection to the user's adapter).
+- [x] Select a narrow documented firmware-6 transport contract: pinned HTTPS; no HTTP downgrade.
+- [x] Implement read-only identity/health API orchestration and Android TLS certificate pinning. Device connection and real hardware response remain untested.
+- [ ] Implement passive CAN capture and read-only vehicle-state acquisition first.
 - [ ] Add MQTT over TLS, per-device credentials, event IDs, deduplication, stale/replay rejection and Home Assistant integration.
 - [ ] Keep J2534 and raw transmit tools outside normal action flows.
 
@@ -139,3 +140,26 @@
 - [WiCAN PRO CAN Monitor](https://docs.meatpi.com/wican-pro/tools/can-monitor/)
 
 **Current status:** Phase 0 partial; Phase 1 foundations added (CAN policy gate, action catalogue, semantic button profiles and WiCAN identity/health parsing). No Android build or CI pass is yet confirmed. No physical CAN TX, Fleet API call, BLE pairing or vehicle command test is claimed.
+
+
+## Progress update — 2026-12-21
+
+Additional implementation on this branch:
+- `ActionExecution.kt`: provider-neutral semantic request/result contract, exact provider routing, registry/parameter/confirmation checks, and simulator-only executor. No raw frame or payload method is exposed.
+- `ButtonProfileCodec.kt`: deterministic versioned JSON profile encoding, SHA-256 profile identity and read-back verification.
+- `ButtonReplayStateStore`: atomic durable replay-state storage contract; Android persistence implementation is still pending.
+- `BleHidInputAdapter.kt`: allowlisted HID usage-to-gesture conversion. Android Bluetooth scanning, bond verification, and real HID report integration are still pending.
+- `WiCanProReadOnlyClient.kt`: fixed GET-only API client requiring a user-verified certificate fingerprint and per-app token. `AndroidPinnedHttpsTransport.kt`: Android HTTPS transport pins the actual peer leaf-certificate SHA-256, checks certificate validity, retains hostname verification, disables redirects and has no cleartext fallback.
+- CI fixes: stale imports in `LiveDataScreen.kt`, live-data PID registry mismatch and flow import in `LiveDataViewModel.kt`, stale repair-intelligence test model, and CAN frame test byte typing.
+
+### Current CI status
+The latest CI run observed during this update is `50707724446` on commit `7e5830ee605682e2d5749f831712117daf517d41`. It was still in progress at the time of this documentation update; do not mark build/tests as passed until GitHub reports a successful conclusion. Earlier run `50707136712` failed because the Outlander enum had not yet been present in the commit being built; subsequent changes add it, but a later successful run is still required.
+
+### Current safety status
+- No real WiCAN PRO has been connected by this implementation.
+- No firmware version has been read from the user's adapter.
+- No BLE HID device has been paired or physically tested.
+- No Tesla Fleet API OAuth, virtual-key signing, or vehicle command is implemented.
+- No CAN transmit implementation or approved CAN command exists.
+- Rear-trunk close remains unavailable; unattended closure remains disabled.
+- CI has not yet been confirmed green; no APK release artifact is claimed.
