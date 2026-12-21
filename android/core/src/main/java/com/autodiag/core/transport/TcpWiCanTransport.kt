@@ -54,8 +54,10 @@ class TcpWiCanTransport : WiCanTransport {
         _metrics.value = TransportMetrics()
     }
 
-    override suspend fun send(data: ByteArray): Result<Unit> = runCatching {
+    override suspend fun send(request: ReadOnlyDiagnosticRequest): Result<Unit> = runCatching {
+        require(activeConfig?.mode == TransportMode.ELM327) { "SLCAN transport is receive-only" }
         val current = socket ?: error("WiCAN není připojen.")
+        val data = request.toWireBytes()
         withContext(Dispatchers.IO) {
             current.getOutputStream().write(data)
             current.getOutputStream().flush()
