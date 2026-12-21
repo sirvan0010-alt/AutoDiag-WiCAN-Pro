@@ -32,7 +32,7 @@
 - [x] Confirm the existing evaluator blocks write actions.
 - [ ] Inspect all CI workflows, scripts and build entry points before classifying root `src/` as dormant.
 - [x] Inventory active Android CAN/diagnostic TX surfaces and callers: WiCanTransport.send(ByteArray) was generic; Elm327Session accepted arbitrary text; IsoTpSession exposed an injected CAN-frame sender but has no active caller; SLCAN codec serialization has no live TX caller.
-- [ ] Run baseline Android unit tests/build and record exact commit SHA + results. (CI is still being repaired; no green run confirmed.) (CI is currently failing; see latest run status below.)
+- [ ] Run Android unit tests/build and record exact commit SHA + results. Latest Android CI run for current changes is queued; no green run confirmed.
 
 ### Phase 1 — command boundary and typed action model
 - [x] Add an isolated, default-deny Verified CAN policy gate with no raw-frame payload surface.
@@ -50,7 +50,9 @@
 ### Phase 2 — button foundation
 - [x] Define versioned device/profile/gesture/event schema.
 - [x] Implement local simulator and profile validator.
-- [x] Add core BLE HID usage-to-semantic-event adapter with paired-device allowlist model and counter restoration from persistent replay state. Android BLE scan/bond enforcement and physical-device integration remain pending.
+- [x] Add core BLE HID usage-to-semantic-event adapter with paired-device allowlist model and counter restoration from persistent replay state.
+- [x] Add Android runtime permission request flow: Android 12+ requests BLUETOOTH_SCAN and BLUETOOTH_CONNECT only when the user starts BLE discovery; Android 8–11 requests ACCESS_FINE_LOCATION at that same point.
+- [x] Add bounded 12-second Android BLE discovery and visible device list, prioritizing advertisements containing HID service UUID 0x1812. Discovery only; no GATT connection, bond verification or HID report ingestion yet.
 - [x] Specify secure BLE GATT provisioning and USB-C PC configuration protocol (architecture only; hardware-specific UUIDs and framing remain pending).
 - [x] Implement atomic profile storage with explicit missing/corrupt/unsupported results, canonical SHA-256/read-back verification, SQLite durable replay counters/event-ID deduplication and counter restoration.
 - [ ] Complete device-side counter persistence, authenticated BLE event transport and end-to-end profile rollback tests.
@@ -58,6 +60,7 @@
 
 ### Phase 3 — WiCAN PRO and MQTT
 - [ ] Record exact device firmware version, hardware revision, active bus mapping and configured interfaces (requires live connection to the user's adapter).
+- [x] Disable global cleartext HTTP traffic in Android manifest; WiCAN PRO API client remains HTTPS-only.
 - [x] Select a narrow documented firmware-6 transport contract: pinned HTTPS; no HTTP downgrade.
 - [x] Implement read-only identity/health API orchestration, Android TLS certificate pinning and Android Keystore token vault. Device connection and real hardware response remain untested.
 - [ ] Implement passive CAN capture and read-only vehicle-state acquisition first.
@@ -111,7 +114,7 @@
 - Firmware 6 supports HTTP API over Wi-Fi and paired BLE. BLE pairing uses a user-defined six-digit passkey, allows a short pairing window, and only one phone at a time; while BLE is connected, Wi-Fi station connectivity may pause due to shared radio arbitration.
 - Since beta.18, HTTPS/WSS is available; with admin password protection, requests use Bearer password/app token or session cookie. Prefer a per-app token and secure storage; never log secrets. Do not assume HTTP is protected on a trusted LAN.
 - Since beta.19, an admin password is required and the latest Home Assistant integration is needed. The firmware release notes warn about configuration/setup steps when migrating from 4.x.
-- The app currently only parses read-only identity/health JSON. No device network connection or API credentials are implemented.
+- The app has a pinned HTTPS read-only identity/health client and encrypted token vault, but neither has been connected to a live device session. BLE Android work currently discovers nearby BLE devices only; it does not connect or ingest HID reports.
 
 ## Initial action/provider matrix
 
