@@ -55,9 +55,9 @@ class BleHidInputAdapter(
     ): HidInputResult {
         val profile = profilesByDevice[deviceId]
             ?: return HidInputResult(rejection = HidInputRejection.DEVICE_NOT_ALLOWLISTED)
-        if (!pressed) return HidInputResult(rejection = HidInputRejection.RELEASE_IGNORED)
-        val gesture = profile.usageMappings[usage]
+        val mappedGesture = profile.usageMappings[usage]
             ?: return HidInputResult(rejection = HidInputRejection.USAGE_NOT_MAPPED)
+        val gesture = if (pressed) mappedGesture else ButtonGesture.RELEASE
         val next = (counters[deviceId] ?: 0L) + 1L
         counters[deviceId] = next
         return HidInputResult(
