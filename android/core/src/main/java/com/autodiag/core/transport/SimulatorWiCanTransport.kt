@@ -33,13 +33,9 @@ class SimulatorWiCanTransport : WiCanTransport {
         _metrics.value = TransportMetrics()
     }
 
-    override suspend fun send(data: ByteArray): Result<Unit> = runCatching {
-        val cmd = data.toString(Charsets.US_ASCII)
-            .trim()
-            .trimEnd('\r', '\n')
-            .uppercase()
-            .replace("\\s+".toRegex(), "")
-        val body = responseFor(cmd)
+    override suspend fun send(request: ReadOnlyDiagnosticRequest): Result<Unit> = runCatching {
+        val data = request.toWireBytes()
+        val body = responseFor(request.command)
         val response = (body + "\r\n>").toByteArray(Charsets.US_ASCII)
         stream.emit(response)
         val now = System.currentTimeMillis()
