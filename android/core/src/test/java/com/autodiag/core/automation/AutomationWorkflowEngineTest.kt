@@ -1,6 +1,8 @@
 package com.autodiag.core.automation
 
 import com.autodiag.core.actions.ActionExecutionStatus
+import com.autodiag.core.actions.ActionValue
+import com.autodiag.core.actions.ActionProvider
 import com.autodiag.core.actions.ActionExecutionResult
 import com.autodiag.core.actions.ActionProvider
 import kotlin.test.Test
@@ -88,4 +90,89 @@ class AutomationWorkflowEngineTest {
         assertEquals(WorkflowRunStatus.COMPLETED, engine.advance("run-4", 2).status)
         assertEquals(WorkflowRunStatus.RUNNING, complete.status)
     }
+    @Test
+    fun typedPreconditionsAndTransportHealthFlowIntoActionRequest() {
+        val parked = ActionValue.EnumValue("PARK")
+        val open = ActionValue.EnumValue("OPEN")
+        val workflow = AutomationWorkflow(
+            id = "rear-trunk-guarded",
+            enabled = true,
+            steps = listOf(
+                AutomationWorkflowStep.RequirePrecondition("vehicle.gear", parked, 1_000),
+                AutomationWorkflowStep.RequirePrecondition("vehicle.trunk.rear", open, 1_000),
+                AutomationWorkflowStep.RequireTransportHealthy,
+                AutomationWorkflowStep.RequireOperatorConfirmation,
+                AutomationWorkflowStep.Execute(
+                    ActionExecutionTemplate("tesla.trunk.rear.close", ActionProvider.TESLA_FLEET_API)
+                )
+            )
+        )
+        val engine = AutomationWorkflowEngine()
+        engine.start(workflow, "run-guarded", 10_000)
+        val preconditions = listOf(
+            WorkflowPreconditionSignal("vehicle.gear", parked, 9_800),
+            WorkflowPreconditionSignal("vehicle.trunk.rear", open, 9_900)
+        )
+        assertEquals(
+            WorkflowRunStatus.WAITING_FOR_CONFIRMATION,
+            engine.advance(
+                "run-guarded",
+                10_000,
+                operatorConfirmed = false,
+                preconditionSignals = preconditions,
+                transportHealthy = true
+            ).status
+        )
+        val ready = engine.advance(
+            "run-guarded",
+            10_100,
+            operatorConfirmed = true,
+            preconditionSignals = preconditions,
+            transportHealthy = true
+        )
+        assertEquals(WorkflowRunStatus.ACTION_READY, ready.status)
+        val request = assertNotNull(ready.pendingAction)
+        assertEquals(9_800L, request.stateObservedAtMs)
+        assertEquals(900L, request.stateMaxAgeMs)
+        assertEquals(mapOf("vehicle.gear" to parked, "vehicle.trunk.rear" to open), request.preconditions)
+        assertEquals(true, request.transportHealthy)
+        assertEquals(true, request.operatorConfirmed)
+    }
+
+    @Test
+    fun preconditionMustRemainFreshAfterConfirmationWait() {
+        val workflow = AutomationWorkflow(
+            id = "stale-after-confirmation",
+            enabled = true,
+            steps = listOf(
+                AutomationWorkflowStep.RequirePrecondition(
+                    "vehicle.gear",
+                    ActionValue.EnumValue("PARK"),
+                    100
+                ),
+                AutomationWorkflowStep.RequireOperatorConfirmation,
+                AutomationWorkflowStep.Execute(
+                    ActionExecutionTemplate("tesla.trunk.rear.close", ActionProvider.TESLA_FLEET_API)
+                )
+            )
+        )
+        val engine = AutomationWorkflowEngine()
+        engine.start(workflow, "run-stale", 100)
+        val sample = listOf(
+            WorkflowPreconditionSignal("vehicle.gear", ActionValue.EnumValue("PARK"), 100)
+        )
+        assertEquals(
+            WorkflowRunStatus.WAITING_FOR_CONFIRMATION,
+            engine.advance("run-stale", 100, preconditionSignals = sample).status
+        )
+        val failed = engine.advance(
+            "run-stale",
+            201,
+            operatorConfirmed = true,
+            preconditionSignals = sample
+        )
+        assertEquals(WorkflowRunStatus.FAILED, failed.status)
+        assertEquals("PRECONDITION_EXPIRED_BEFORE_ACTION", failed.failureReason)
+    }
+
 }
