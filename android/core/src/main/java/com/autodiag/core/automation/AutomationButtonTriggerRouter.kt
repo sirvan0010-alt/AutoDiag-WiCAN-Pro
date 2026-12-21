@@ -62,8 +62,8 @@ class AutomationButtonTriggerRouter(
     ): AutomationButtonTriggerDecision {
         if (nowEpochMs <= 0L || nowMonotonicMs < 0L) return deny("INVALID_TIME")
         if (event.deviceId != profile.deviceId) return deny("DEVICE_PROFILE_MISMATCH")
-        val eventProfileId = event.profileId ?: return deny("EVENT_PROFILE_ID_MISSING")
-        val eventProfileRevision = event.profileRevision ?: return deny("EVENT_PROFILE_REVISION_MISSING")
+        val eventProfileId = event.profileId
+        val eventProfileRevision = event.profileRevision
         if (eventProfileId != profile.profileId || eventProfileRevision != profile.revision) {
             return deny("EVENT_PROFILE_REVISION_MISMATCH")
         }
