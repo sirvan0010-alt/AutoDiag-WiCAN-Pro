@@ -111,9 +111,24 @@ class ActionExecutionTest {
         )
         assertEquals("VEHICLE_PRECONDITIONS_NOT_SATISFIED", wrongState.reason)
 
-        val healthy = router.execute(
+        val unhealthy = router.execute(
             ActionExecutionRequest(
                 requestId = "physical-4",
+                actionId = enabledForTest.id,
+                provider = enabledForTest.provider,
+                operatorConfirmed = true,
+                stateObservedAtMs = 19_900L,
+                stateMaxAgeMs = 500L,
+                preconditions = required,
+                transportHealthy = false
+            ),
+            nowMs = 20_000L
+        )
+        assertEquals("TRANSPORT_UNHEALTHY", unhealthy.reason)
+
+        val healthy = router.execute(
+            ActionExecutionRequest(
+                requestId = "physical-5",
                 actionId = enabledForTest.id,
                 provider = enabledForTest.provider,
                 operatorConfirmed = true,
