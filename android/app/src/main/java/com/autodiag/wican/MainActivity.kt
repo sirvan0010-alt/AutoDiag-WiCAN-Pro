@@ -49,6 +49,8 @@ import com.autodiag.core.discovery.WiCanMdnsDiscovery
 import com.autodiag.core.transport.TransportMode
 import com.autodiag.wican.ui.components.InfoTooltip
 import com.autodiag.wican.wican.AndroidBleHidScanner
+import com.autodiag.wican.wican.AndroidBleHidGattClient
+import com.autodiag.wican.wican.BleGattState
 import com.autodiag.wican.wican.BleDiscoveredDevice
 import com.autodiag.wican.wican.BleScanState
 import com.autodiag.wican.ui.components.WiCanProtocolCard
