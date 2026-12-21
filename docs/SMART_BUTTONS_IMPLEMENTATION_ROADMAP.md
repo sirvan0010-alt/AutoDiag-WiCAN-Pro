@@ -52,7 +52,7 @@
 - [x] Implement local simulator and profile validator.
 - [x] Add core BLE HID usage-to-semantic-event adapter with paired-device allowlist model and counter restoration from persistent replay state.
 - [x] Add Android runtime permission request flow: Android 12+ requests BLUETOOTH_SCAN and BLUETOOTH_CONNECT only when the user starts BLE discovery; Android 8–11 requests ACCESS_FINE_LOCATION at that same point.
-- [x] Add bounded 12-second Android BLE discovery and visible device list, prioritizing advertisements containing HID service UUID 0x1812. Discovery only; no GATT connection, bond verification or HID report ingestion yet.
+- [x] Add bounded 12-second Android BLE discovery, visible device list and explicit local selection, prioritizing advertisements containing HID service UUID 0x1812. Discovery/selection only; no GATT connection, bond verification or HID report ingestion yet.
 - [x] Specify secure BLE GATT provisioning and USB-C PC configuration protocol (architecture only; hardware-specific UUIDs and framing remain pending).
 - [x] Implement atomic profile storage with explicit missing/corrupt/unsupported results, canonical SHA-256/read-back verification, SQLite durable replay counters/event-ID deduplication and counter restoration.
 - [ ] Complete device-side counter persistence, authenticated BLE event transport and end-to-end profile rollback tests.
