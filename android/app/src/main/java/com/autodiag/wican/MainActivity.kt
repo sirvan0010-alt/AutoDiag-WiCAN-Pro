@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val discovery = WiCanMdnsDiscovery(this)
         val bleScanner = AndroidBleHidScanner(this)
+        val bleGattClient = AndroidBleHidGattClient(this)
         setContent {
             AutoDiagTheme {
                 val conn by connectionViewModel.uiState.collectAsState()
@@ -118,6 +119,9 @@ class MainActivity : ComponentActivity() {
                         permissionMessage = permissionMessage,
                         onOpenAppSettings = openAppSettings,
                         onStopBleScan = { bleScanner.stop() },
+                        onConnectBleGatt = { address -> bleGattClient.connect(address) },
+                        onDisconnectBleGatt = { bleGattClient.disconnect() },
+                        bleGattClient = bleGattClient,
                         onConnectElm = { host, port -> connectionViewModel.connectElm327(host, port) },
                         onConnectSlcan = { host, port -> connectionViewModel.connectSlcan(host, port) },
                         onConnectSimulator = { connectionViewModel.connectSimulator() }
@@ -151,6 +155,9 @@ private fun DiscoveryScreen(
     permissionMessage: String?,
     onOpenAppSettings: () -> Unit,
     onStopBleScan: () -> Unit,
+    onConnectBleGatt: (String) -> Unit,
+    onDisconnectBleGatt: () -> Unit,
+    bleGattClient: AndroidBleHidGattClient,
     onConnectElm: (String, Int) -> Unit,
     onConnectSlcan: (String, Int) -> Unit,
     onConnectSimulator: () -> Unit
@@ -160,12 +167,13 @@ private fun DiscoveryScreen(
     val error by discovery.error.collectAsState()
     val bleDevices by bleScanner.devices.collectAsState()
     val bleState by bleScanner.state.collectAsState()
+    val bleGattState by bleGattClient.state.collectAsState()
     var manualIp by remember { mutableStateOf("") }
     var timedOut by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         discovery.start(preferWiCanOnly = false)
-        onDispose { discovery.stop(); onStopBleScan() }
+        onDispose { discovery.stop(); onStopBleScan(); onDisconnectBleGatt() }
     }
     LaunchedEffect(Unit) {
         timedOut = false
@@ -207,7 +215,7 @@ private fun DiscoveryScreen(
                 }
             }
             item {
-                BleHidDiscoveryCard(bleDevices, bleState, onRequestBleScan, onStopBleScan, permissionMessage, onOpenAppSettings)
+                BleHidDiscoveryCard(bleDevices, bleState, bleGattState, onRequestBleScan, onStopBleScan, onConnectBleGatt, onDisconnectBleGatt, permissionMessage, onOpenAppSettings)
             }
             item {
                 WiCanProtocolCard(onSelect = { mode ->
@@ -256,7 +264,8 @@ private fun DiscoveryScreen(
 
  @Composable
 private fun BleHidDiscoveryCard(
-    devices: List<BleDiscoveredDevice>, state: BleScanState, onScan: () -> Unit, onStop: () -> Unit,
+    devices: List<BleDiscoveredDevice>, state: BleScanState, gattState: BleGattState,
+    onScan: () -> Unit, onStop: () -> Unit, onConnectGatt: (String) -> Unit, onDisconnectGatt: () -> Unit,
     permissionMessage: String?, onOpenAppSettings: () -> Unit
 ) {
     var selectedAddress by remember { mutableStateOf<String?>(null) }
@@ -291,7 +300,35 @@ private fun BleHidDiscoveryCard(
                 }
             }
             selectedDevice?.let {
-                Text("Vybrané zařízení: ${it.name ?: "Neznámé BLE zařízení"} (${it.address}). Výběr zatím pouze označuje zařízení; připojení bude v další části implementace.", style = MaterialTheme.typography.bodySmall)
+                Text("Vybrané zařízení: ${it.name ?: "Neznámé BLE zařízení"} (${it.address})", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(
+                    onClick = { onConnectGatt(it.address) },
+                    enabled = gattState !is BleGattState.Connecting && gattState !is BleGattState.DiscoveringServices
+                ) { Text("Připojit a prozkoumat služby") }
+            }
+            when (gattState) {
+                BleGattState.Idle -> Text("GATT: nepřipojeno", style = MaterialTheme.typography.bodySmall)
+                BleGattState.Connecting -> Text("GATT: navazuji spojení…", style = MaterialTheme.typography.bodySmall)
+                BleGattState.DiscoveringServices -> Text("GATT: zjišťuji služby…", style = MaterialTheme.typography.bodySmall)
+                is BleGattState.Error -> Text("GATT chyba: ${gattState.message}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                is BleGattState.Connected -> {
+                    Text("GATT připojeno: ${gattState.deviceName ?: "Neznámé zařízení"} · ${gattState.address}", style = MaterialTheme.typography.bodySmall)
+                    Text("Nalezeno služeb: ${gattState.services.size}", style = MaterialTheme.typography.bodySmall)
+                    gattState.services.forEach { service ->
+                        Text("${service.uuid}${if (service.isPrimary) " · primární" else " · sekundární"} · charakteristik: ${service.characteristics.size}", style = MaterialTheme.typography.bodySmall)
+                        service.characteristics.forEach { characteristic ->
+                            val properties = buildList {
+                                if (characteristic.readable) add("READ")
+                                if (characteristic.writable) add("WRITE")
+                                if (characteristic.notifiable) add("NOTIFY")
+                                if (characteristic.indicatable) add("INDICATE")
+                            }.joinToString("/")
+                            Text("  ${characteristic.uuid} · ${properties.ifBlank { "bez běžných vlastností" }}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text("Pouze metadata GATT. Charakteristiky se nečtou ani nezapisují, notifikace se nezapínají a HID reporty se nezpracovávají.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = onDisconnectGatt) { Text("Odpojit BLE") }
+                }
             }
         }
     }
