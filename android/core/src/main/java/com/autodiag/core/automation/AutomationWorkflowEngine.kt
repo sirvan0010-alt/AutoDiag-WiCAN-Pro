@@ -122,7 +122,11 @@ class AutomationWorkflowEngine {
                 is AutomationWorkflowStep.Delay -> {
                     val due = run.dueAtMs
                     if (due == null) {
-                        run.dueAtMs = nowMs + step.durationMs
+                        run.dueAtMs = try { Math.addExact(nowMs, step.durationMs) } catch (_: ArithmeticException) {
+                            run.status = WorkflowRunStatus.FAILED
+                            run.failureReason = "DELAY_OVERFLOW"
+                            return snapshot(runId, run)
+                        }
                         run.status = WorkflowRunStatus.WAITING
                         return snapshot(runId, run)
                     }
@@ -134,8 +138,8 @@ class AutomationWorkflowEngine {
                     run.stepIndex++
                 }
                 is AutomationWorkflowStep.RequireSignal -> {
-                    val signal = signals.lastOrNull { it.id == step.signalId }
-                    if (signal == null || signal.value == null ||
+                    val signal = signals.filter { it.id == step.signalId }.maxByOrNull { it.timestampMs }
+                    if (signal == null || signal.value == null || !signal.value.isFinite() ||
                         signal.timestampMs > nowMs ||
                         nowMs - signal.timestampMs > step.maxAgeMs ||
                         !compare(signal.value, step.operator, step.threshold)
