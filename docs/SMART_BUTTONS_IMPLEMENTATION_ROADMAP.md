@@ -39,6 +39,7 @@
 - [x] Add unit tests for denial and narrowly scoped policy acceptance.
 - [x] Add provider-neutral typed action definitions and an initial capability catalogue; physical actions remain unavailable.
 - [x] Require exact typed vehicle preconditions, monotonic state timestamp/freshness, explicit confirmation and healthy transport before a physical action can reach a provider executor.
+- [x] Add Tesla Fleet API readiness evaluation for least-privilege scopes, token expiry, Europe region, TLS-verified proxy and virtual-key pairing; this does not enable commands.
 - [x] Add versioned semantic button profile/event models, replay checks and action-registry validation.
 - [x] Add WiCAN PRO firmware identity/API-level and health JSON parsers for documented read-only endpoints.
 - [ ] Run Android unit tests/build and fix any compile or test failures. (In progress; latest changes are queued/running in CI.)
@@ -66,7 +67,8 @@
 ### Phase 4 — automation engine
 - [x] Add an ordered workflow runtime that emits only typed semantic action requests.
 - [x] Add deterministic delay steps, typed fresh vehicle preconditions, transport-health checks, explicit confirmation, cancellation and action-result correlation.
-- [ ] Add typed event triggers, debounce, hysteresis, idempotency and quiet hours.
+- [x] Add versioned button event-to-workflow routing with profile revision checks, bounded event-ID deduplication, freshness checks and monotonic debounce.
+- [ ] Add signal hysteresis, quiet hours and durable workflow-run idempotency.
 - [ ] Add durable versioned persistence, atomic writes, corruption detection and backup/restore.
 - [ ] Preserve data-quality gates and dry-run/replay parity.
 - [ ] Add an editor and auditable execution history.
@@ -200,7 +202,7 @@ Official Tesla documentation confirms:
 Official references: https://developer.tesla.com/docs/fleet-api/authentication/overview ; https://developer.tesla.com/docs/fleet-api/virtual-keys/developer-guide ; https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands ; https://developer.tesla.com/docs/fleet-api/getting-started/regions-countries
 
 ### Current CI
-Latest CI for the most recent source commit is still queued/running in GitHub Actions. CI now compiles the simulator library as well as core tests and the app, and uploads a debug APK only after a successful build. Earlier failures were traced to:
+Latest CI for the most recent source commit is queued/running in GitHub Actions; the current branch has several superseded runs still in progress, so use the newest run tied to the latest source SHA. CI now compiles the simulator library as well as core tests and the app, and uploads a debug APK only after a successful build. Earlier failures were traced to:
 - stale DtcKnowledgeEntry test usage;
 - invalid ByteArray test literals;
 - a Compose drawLine call missing its color parameter;
