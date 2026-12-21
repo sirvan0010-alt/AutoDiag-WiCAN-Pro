@@ -15,7 +15,9 @@ class ProgrammableButtonEventTest {
         eventId = id,
         monotonicCounter = counter,
         gesture = ButtonGesture.DOUBLE_PRESS,
-        occurredAtEpochMs = timestamp
+        occurredAtEpochMs = timestamp,
+        profileId = "default",
+        profileRevision = 1L
     )
 
     @Test
