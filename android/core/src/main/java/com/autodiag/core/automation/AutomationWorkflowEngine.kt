@@ -187,8 +187,15 @@ class AutomationWorkflowEngine {
                         run.failureReason = "REQUIRED_PRECONDITION_MISSING_STALE_OR_UNSATISFIED:" + step.key
                         return snapshot(runId, run)
                     }
+                    val deadline = try {
+                        Math.addExact(signal.timestampMs, step.maxAgeMs)
+                    } catch (_: ArithmeticException) {
+                        run.status = WorkflowRunStatus.FAILED
+                        run.failureReason = "PRECONDITION_DEADLINE_OVERFLOW:" + step.key
+                        return snapshot(runId, run)
+                    }
                     run.preconditions[step.key] = signal.value
-                    run.preconditionFreshness[step.key] = signal.timestampMs to step.maxAgeMs
+                    run.preconditionFreshness[step.key] = signal.timestampMs to deadline
                     run.stepIndex++
                 }
                 AutomationWorkflowStep.RequireTransportHealthy -> {
@@ -216,9 +223,7 @@ class AutomationWorkflowEngine {
                     }
                     val action = step.action
                     val observedAt = run.preconditionFreshness.values.minOfOrNull { it.first }
-                    val deadline = run.preconditionFreshness.values.minOfOrNull {
-                        Math.addExact(it.first, it.second)
-                    }
+                    val deadline = run.preconditionFreshness.values.minOfOrNull { it.second }
                     if (deadline != null && nowMs > deadline) {
                         run.status = WorkflowRunStatus.FAILED
                         run.failureReason = "PRECONDITION_EXPIRED_BEFORE_ACTION"
