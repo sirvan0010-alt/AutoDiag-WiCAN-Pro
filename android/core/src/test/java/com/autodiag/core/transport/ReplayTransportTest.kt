@@ -37,9 +37,9 @@ class ReplayTransportTest {
     fun mismatchedTxDoesNotAdvanceReplay() = runBlocking {
         val transport = ReplayTransport(listOf(record(CaptureDirection.TX, "010C\r")))
         transport.connect(config())
-        assertTrue(transport.send("010D\r".toByteArray()).isFailure)
+        assertTrue(transport.send(ReadOnlyDiagnosticRequest.parse("010D")).isFailure)
         assertEquals(0, transport.metrics.value.txChunks)
-        assertTrue(transport.send("010C\r".toByteArray()).isSuccess)
+        assertTrue(transport.send(ReadOnlyDiagnosticRequest.parse("010C")).isSuccess)
     }
 
     private fun record(direction: CaptureDirection, payload: String) =
