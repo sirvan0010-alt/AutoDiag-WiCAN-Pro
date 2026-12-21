@@ -225,3 +225,20 @@ No green CI, APK, or real-device test is claimed.
 - The one-time BLE permission request flag is now persisted only after Android returns the permission-result callback. If the process is terminated while the system dialog is still pending, the next launch can safely offer the initial request again; after a completed grant/denial result, the app does not automatically repeat it.
 - Commit: `82ec16d557b30d6dc294c9a1815cdfd88a96cdd6`.
 - This is a source change only; Android CI must pass before the flow is treated as build-verified.
+
+
+## Progress update — 2026-12-21 (BLE GATT inspection)
+
+### Point 1 — Android CI verification
+- Latest Android core CI run observed: `50746103177`, commit `82ec16d557b30d6dc294c9a1815cdfd88a96cdd6`.
+- At the time of this update the run was still `queued`; no green build or verified APK is claimed.
+- The CI workflow builds `:app:assembleDebug` and uploads the debug APK only after a successful build. The queued run does not include the later GATT commits, so a new Android CI run must verify the current HEAD.
+- Feature Architect workflow failures are separate from Android core CI and are not treated as Android build failures.
+
+### Point 2 — Read-only BLE GATT connection and service discovery
+- Added `AndroidBleHidGattClient.kt` with connect/disconnect lifecycle, a 20-second timeout, connection/error states, and GATT service discovery.
+- The app displays service UUIDs, primary/secondary status, characteristic UUIDs and declared READ/WRITE/NOTIFY/INDICATE properties.
+- It does **not** read or write characteristics/descriptors, subscribe to notifications, explicitly pair/bond, ingest HID reports, or trigger vehicle actions.
+- Discovery UI now allows the user to select a BLE device and explicitly start/stop this read-only GATT inspection. The connection is closed when leaving the discovery screen.
+- This is source implementation only. Actual device compatibility and HID report availability remain unverified until tested with the user's physical BLE device. Some HID peripherals may be managed by Android's system HID stack or may require security before exposing useful GATT data.
+- Next gate: green Android CI on the current HEAD, then controlled physical-device inspection. Do not implement report subscriptions or button-to-vehicle actions until the actual service/characteristic layout and security requirements are established.
