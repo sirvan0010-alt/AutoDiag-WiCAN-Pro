@@ -10,7 +10,7 @@ class TeslaFleetApiReadinessTest {
     fun readOnlyAndCommandReadinessAreSeparate() {
         val state = TeslaFleetApiAuthorizationState(
             region = "Europe",
-            grantedScopes = setOf("openid", "vehicle_device_data"),
+            grantedScopes = setOf("openid", "offline_access", "vehicle_device_data"),
             accessTokenExpiresAtEpochMs = 2_000_000L,
             proxyConfigured = true,
             proxyTlsVerified = true,
@@ -28,7 +28,7 @@ class TeslaFleetApiReadinessTest {
     fun commandReadinessRequiresEveryPrerequisite() {
         val state = TeslaFleetApiAuthorizationState(
             region = "EU",
-            grantedScopes = setOf("openid", "vehicle_device_data", "vehicle_cmds"),
+            grantedScopes = setOf("openid", "offline_access", "vehicle_device_data", "vehicle_cmds"),
             accessTokenExpiresAtEpochMs = 2_000_000L,
             proxyConfigured = true,
             proxyTlsVerified = true,
