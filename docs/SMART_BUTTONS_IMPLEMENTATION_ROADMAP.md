@@ -38,6 +38,7 @@
 - [x] Add an isolated, default-deny Verified CAN policy gate with no raw-frame payload surface.
 - [x] Add unit tests for denial and narrowly scoped policy acceptance.
 - [x] Add provider-neutral typed action definitions and an initial capability catalogue; physical actions remain unavailable.
+- [x] Require exact typed vehicle preconditions, monotonic state timestamp/freshness, explicit confirmation and healthy transport before a physical action can reach a provider executor.
 - [x] Add versioned semantic button profile/event models, replay checks and action-registry validation.
 - [x] Add WiCAN PRO firmware identity/API-level and health JSON parsers for documented read-only endpoints.
 - [ ] Run Android unit tests/build and fix any compile or test failures. (In progress; latest changes are queued/running in CI.)
@@ -48,9 +49,10 @@
 ### Phase 2 — button foundation
 - [x] Define versioned device/profile/gesture/event schema.
 - [x] Implement local simulator and profile validator.
-- [x] Add core BLE HID usage-to-semantic-event adapter with paired-device allowlist model. Android BLE scan/bond enforcement and physical-device integration remain pending.
+- [x] Add core BLE HID usage-to-semantic-event adapter with paired-device allowlist model and counter restoration from persistent replay state. Android BLE scan/bond enforcement and physical-device integration remain pending.
 - [x] Specify secure BLE GATT provisioning and USB-C PC configuration protocol (architecture only; hardware-specific UUIDs and framing remain pending).
-- [ ] Complete replay protection, device identity, profile hash/read-back and rollback tests. (Implemented: canonical SHA-256 profile codec, atomic profile storage with explicit corruption states, SQLite durable replay counters/event-ID deduplication, and counter restoration. Pending: device-side counter persistence and end-to-end rollback tests.)
+- [x] Implement atomic profile storage with explicit missing/corrupt/unsupported results, canonical SHA-256/read-back verification, SQLite durable replay counters/event-ID deduplication and counter restoration.
+- [ ] Complete device-side counter persistence, authenticated BLE event transport and end-to-end profile rollback tests.
 - [ ] Evaluate exact hardware SKUs only after confirming chipset, open firmware, USB data, BLE profile and battery/power.
 
 ### Phase 3 — WiCAN PRO and MQTT
@@ -63,7 +65,7 @@
 
 ### Phase 4 — automation engine
 - [x] Add an ordered workflow runtime that emits only typed semantic action requests.
-- [x] Add deterministic delay steps, fresh-signal preconditions, explicit confirmation, cancellation and action-result correlation.
+- [x] Add deterministic delay steps, typed fresh vehicle preconditions, transport-health checks, explicit confirmation, cancellation and action-result correlation.
 - [ ] Add typed event triggers, debounce, hysteresis, idempotency and quiet hours.
 - [ ] Add durable versioned persistence, atomic writes, corruption detection and backup/restore.
 - [ ] Preserve data-quality gates and dry-run/replay parity.
@@ -162,7 +164,7 @@ The latest CI run observed during this update is `50707724446` on commit `7e5830
 - No firmware version has been read from the user's adapter.
 - No BLE HID device has been paired or physically tested.
 - No Tesla Fleet API OAuth, virtual-key signing, or vehicle command is implemented.
-- No CAN transmit implementation or approved CAN command exists.
+- No approved CAN transmit implementation or command exists. Active Android ELM/UDS paths are constrained to read-only requests; SLCAN is receive-only.
 - Rear-trunk close remains unavailable; unattended closure remains disabled.
 - CI has not yet been confirmed green; no APK release artifact is claimed.
 
