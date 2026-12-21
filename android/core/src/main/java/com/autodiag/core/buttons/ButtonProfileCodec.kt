@@ -12,7 +12,7 @@ data class ButtonProfileEnvelope(
 object ButtonProfileCodec {
     fun encode(profile: ProgrammableButtonProfile): String {
         val mappings = JSONObject()
-        profile.mappings.toSortedMap(compareBy { it.name }).forEach { (gesture, actionId) ->
+        profile.mappings.toSortedMap(compareBy<ButtonGesture> { it.name }).forEach { (gesture, actionId) ->
             mappings.put(gesture.name, actionId)
         }
         return JSONObject()
