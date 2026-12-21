@@ -22,6 +22,6 @@ interface WiCanTransport {
     val metrics: StateFlow<TransportMetrics>
     suspend fun connect(config: TransportConfig): Result<Unit>
     suspend fun disconnect()
-    suspend fun send(data: ByteArray): Result<Unit>
+    suspend fun send(request: ReadOnlyDiagnosticRequest): Result<Unit>
     fun observeIncoming(): Flow<ByteArray>
 }
