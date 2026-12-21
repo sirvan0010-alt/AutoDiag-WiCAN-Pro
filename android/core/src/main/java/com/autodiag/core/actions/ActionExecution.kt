@@ -12,11 +12,16 @@ data class ActionExecutionRequest(
     val actionId: String,
     val provider: ActionProvider,
     val parameters: Map<String, ActionValue> = emptyMap(),
-    val operatorConfirmed: Boolean = false
+    val operatorConfirmed: Boolean = false,
+    val stateObservedAtMs: Long? = null,
+    val stateMaxAgeMs: Long? = null,
+    val preconditions: Map<String, ActionValue> = emptyMap(),
+    val transportHealthy: Boolean = false
 ) {
     init {
         require(requestId.isNotBlank()) { "requestId is required" }
         require(actionId.isNotBlank()) { "actionId is required" }
+        require(stateMaxAgeMs == null || stateMaxAgeMs >= 0L) { "stateMaxAgeMs must be non-negative" }
     }
 }
 
@@ -48,7 +53,8 @@ class ActionExecutionRouter(
         require(executorsByProvider.size == executors.size) { "only one executor per provider is allowed" }
     }
 
-    suspend fun execute(request: ActionExecutionRequest): ActionExecutionResult {
+    suspend fun execute(request: ActionExecutionRequest, nowMs: Long): ActionExecutionResult {
+        if (nowMs < 0L) return rejected(request, ActionExecutionStatus.REJECTED, "INVALID_MONOTONIC_TIME")
         val definition = registry.get(request.actionId)
             ?: return rejected(request, ActionExecutionStatus.REJECTED, "ACTION_NOT_REGISTERED")
         if (definition.provider != request.provider) {
@@ -59,6 +65,21 @@ class ActionExecutionRouter(
         }
         if (definition.requiresExplicitConfirmation && !request.operatorConfirmed) {
             return rejected(request, ActionExecutionStatus.REJECTED, "OPERATOR_CONFIRMATION_REQUIRED")
+        }
+        if (definition.requiresFreshVehicleState) {
+            val observedAt = request.stateObservedAtMs
+                ?: return rejected(request, ActionExecutionStatus.REJECTED, "VEHICLE_STATE_TIMESTAMP_MISSING")
+            val maxAge = request.stateMaxAgeMs
+                ?: return rejected(request, ActionExecutionStatus.REJECTED, "VEHICLE_STATE_MAX_AGE_MISSING")
+            if (observedAt > nowMs || nowMs - observedAt > maxAge) {
+                return rejected(request, ActionExecutionStatus.REJECTED, "VEHICLE_STATE_STALE")
+            }
+            if (request.preconditions != definition.requiredPreconditions) {
+                return rejected(request, ActionExecutionStatus.REJECTED, "VEHICLE_PRECONDITIONS_NOT_SATISFIED")
+            }
+            if (!request.transportHealthy) {
+                return rejected(request, ActionExecutionStatus.REJECTED, "TRANSPORT_UNHEALTHY")
+            }
         }
         val error = validateParameters(definition.parameters, request.parameters)
         if (error != null) return rejected(request, ActionExecutionStatus.REJECTED, error)
