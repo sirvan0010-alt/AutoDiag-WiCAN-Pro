@@ -37,7 +37,8 @@ data class HidInputResult(
  * checked before calling this adapter. This class never accepts CAN data.
  */
 class BleHidInputAdapter(
-    profiles: Collection<HidButtonDeviceProfile>
+    profiles: Collection<HidButtonDeviceProfile>,
+    private val initialCounter: (String) -> Long? = { null }
 ) {
     private val profilesByDevice = profiles.associateBy { it.deviceId }
     private val counters = mutableMapOf<String, Long>()
@@ -58,7 +59,8 @@ class BleHidInputAdapter(
         val mappedGesture = profile.usageMappings[usage]
             ?: return HidInputResult(rejection = HidInputRejection.USAGE_NOT_MAPPED)
         val gesture = if (pressed) mappedGesture else ButtonGesture.RELEASE
-        val next = (counters[deviceId] ?: 0L) + 1L
+        val previous = counters[deviceId] ?: initialCounter(deviceId) ?: 0L
+        val next = Math.addExact(previous, 1L)
         counters[deviceId] = next
         return HidInputResult(
             event = ProgrammableButtonEvent(
