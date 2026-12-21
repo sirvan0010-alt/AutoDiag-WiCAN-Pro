@@ -49,7 +49,7 @@
 - [x] Define versioned device/profile/gesture/event schema.
 - [x] Implement local simulator and profile validator.
 - [x] Add core BLE HID usage-to-semantic-event adapter with paired-device allowlist model. Android BLE scan/bond enforcement and physical-device integration remain pending.
-- [ ] Specify secure BLE GATT provisioning and USB-C PC configuration protocol.
+- [x] Specify secure BLE GATT provisioning and USB-C PC configuration protocol (architecture only; hardware-specific UUIDs and framing remain pending).
 - [ ] Add durable replay protection, device identity, profile hash/read-back and rollback tests. (Profile SHA-256/read-back codec and durable replay-store contract added; concrete persistent Android store and rollback tests remain pending.)
 - [ ] Evaluate exact hardware SKUs only after confirming chipset, open firmware, USB data, BLE profile and battery/power.
 
@@ -173,8 +173,10 @@ The active Android transport was audited beyond the new button layer. The former
 - WiCanTransport.send accepts only ReadOnlyDiagnosticRequest.
 - The request parser allows a small explicit ELM adapter command allowlist and read-only OBD services (01/02/03/05/06/07/09/0A); OBD clear/control services, UDS write/programming services, arbitrary AT commands and raw frames are rejected.
 - TcpWiCanTransport permits outbound requests only in ELM327 mode. SLCAN_RAW is receive-only.
-- IsoTpSession, the only active-core class with an injected CanFrame sender, is now internal and has no discovered production caller.
+- IsoTpSession and UdsClient are internal to the core module; UdsClient is restricted to read-only UDS services (0x19/0x1A/0x22/0x23) and has a regression test. Neither has a discovered production caller.
 - The root legacy core/ and src/ trees are not included in android/settings.gradle.kts; the active Android build includes only :app, :core, and :simulator. Their separate legacy code still needs a dedicated archival/build-entrypoint review before being classified as dormant.
+
+Protocol specification: docs/BUTTON_DEVICE_CONFIGURATION_PROTOCOL.md.
 
 ### Additional implemented files
 - ActionExecution.kt: typed semantic action request/result, exact-provider routing, parameter/confirmation validation, simulator-only executor.
@@ -195,7 +197,7 @@ Official Tesla documentation confirms:
 Official references: https://developer.tesla.com/docs/fleet-api/authentication/overview ; https://developer.tesla.com/docs/fleet-api/virtual-keys/developer-guide ; https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands ; https://developer.tesla.com/docs/fleet-api/getting-started/regions-countries
 
 ### Current CI
-Latest CI for the most recent source commit is still being processed by GitHub Actions. Earlier failures were traced to:
+Latest CI for the most recent source commit is still being processed by GitHub Actions. CI now compiles the simulator library as well as core tests and the app. Earlier failures were traced to:
 - stale DtcKnowledgeEntry test usage;
 - invalid ByteArray test literals;
 - a Compose drawLine call missing its color parameter;
