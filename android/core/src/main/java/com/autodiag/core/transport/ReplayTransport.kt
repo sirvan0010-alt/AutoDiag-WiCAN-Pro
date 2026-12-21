@@ -31,7 +31,8 @@ class ReplayTransport(
         mutableState.value = ConnectionState.DISCONNECTED
     }
 
-    override suspend fun send(data: ByteArray): Result<Unit> {
+    override suspend fun send(request: ReadOnlyDiagnosticRequest): Result<Unit> {
+        val data = request.toWireBytes()
         if (state != ConnectionState.CONNECTED) {
             return Result.failure(IllegalStateException("Replay transport is not connected"))
         }
