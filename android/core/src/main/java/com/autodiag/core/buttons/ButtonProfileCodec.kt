@@ -72,6 +72,7 @@ object ButtonProfileCodec {
  * The storage backend must reject duplicate event IDs and non-increasing counters.
  */
 interface ButtonReplayStateStore {
+    fun lastCounter(deviceId: String): Long?
     fun acceptIfNew(deviceId: String, monotonicCounter: Long, eventId: String): Boolean
 }
 
