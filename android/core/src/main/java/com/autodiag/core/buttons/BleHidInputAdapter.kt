@@ -68,7 +68,9 @@ class BleHidInputAdapter(
                 eventId = UUID.randomUUID().toString(),
                 monotonicCounter = next,
                 gesture = gesture,
-                occurredAtEpochMs = occurredAtEpochMs
+                occurredAtEpochMs = occurredAtEpochMs,
+                profileId = profile.profileId,
+                profileRevision = profile.revision
             )
         )
     }
