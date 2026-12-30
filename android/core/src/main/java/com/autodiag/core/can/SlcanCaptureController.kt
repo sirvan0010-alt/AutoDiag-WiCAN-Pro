@@ -101,6 +101,7 @@ class SlcanCaptureController(
         nowNanos: Long,
     ): CanMiningEventMarker = synchronized(lock) {
         check(capture.isCapturing) { "Markers require an active capture session" }
+        check(!paused) { "Markers cannot be added while capture is paused" }
         val start = requireNotNull(captureStartNanos) { "Capture start timestamp is missing" }
         require(nowNanos >= start) { "Marker timestamp precedes capture start" }
         CanMiningEventMarker(
