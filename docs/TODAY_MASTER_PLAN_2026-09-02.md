@@ -1869,3 +1869,11 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - Bound TCP reads to the socket instance that owns the session; reconnect generation advances only after a new socket is established.
 - Added regression coverage for rapid reconnect without an observable intermediate state, ignored bytes while disconnected and automatic TCP reconnect against a local test server. CI now selects focused tests and compiles dependent modules.
 - Verification pending: run Android CI, Actionlint and CodeQL on the exact commit before marking 43.2 complete.
+
+
+## CI follow-up — 2026-12-30 (CAN golden fixture test corrections)
+
+- The first exact-head run after narrowing fixture selection correctly executed only `CanGoldenFixtureTest` and `SlcanCodecTest` (12 tests), completing in under two minutes. This confirms the resource-path selector no longer launches the full Core suite.
+- The run exposed stale/malformed test vectors rather than a production parser regression: the standard SLCAN sample omitted the `4`-byte DLC/payload boundary; two stream tests used literal backslash-r characters instead of CR delimiters; and a synthetic standard-frame CAN ID `0x999` exceeded the 11-bit standard-ID range.
+- Corrected the SLCAN sample and its CSV projection, replaced escaped text with actual CR delimiters, and changed the synthetic post-window ID to valid standard ID `0x699`. The tests still verify malformed/overflow recovery and post-window exclusion.
+- Exact-SHA verification of these corrections is pending; do not close 43.3 until selected Core tests and aggregate Android CI pass. CodeQL and Actionlint passed on the preceding SHA `fa547bbe30fe9df64e78d2a4eac4eeac54335624`.

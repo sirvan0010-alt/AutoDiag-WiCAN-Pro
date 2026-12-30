@@ -10,7 +10,7 @@ negative_control_identical_payload|BASELINE|10|123|00
 negative_control_identical_payload|EVENT|110|123|00
 post_window_exclusion|BASELINE|10|100|01
 post_window_exclusion|EVENT|110|100|01
-post_window_exclusion|POST|210|999|FF
+post_window_exclusion|POST|210|699|FF
 # Counter and checksum-like bytes: only the rolling nibble is heuristically tagged.
 counter_checksum_noise|BASELINE|10|321|A000000000000000
 counter_checksum_noise|BASELINE|20|321|A000000000000000
