@@ -1,14 +1,20 @@
 # AutoDiag-WiCAN-Pro — Master Plan & Decisions
 
-**Date:** 2026-09-02  
-**Status:** Master specification / implementation backlog  
-**Purpose:** Preserve the complete set of requirements and architectural decisions agreed during the 2026-09-02 design session before implementation continues.
+**Date:** 2026-12-30  
+**Status:** Single authoritative master plan / active implementation sequence  
+**Purpose:** Maintain one complete, numbered source of truth for product requirements, architecture, implementation status, CI, safety, evidence and future work.
 
-> This document is the source of truth for the next implementation stages. It deliberately separates **protocol facts**, **vehicle-specific data**, **diagnostic interpretation**, **repair knowledge**, **estimates**, and **UI**. No signal, CAN ID, threshold, part number, repair step, or protocol behavior is to be invented.
+> **Jediný hlavní plán projektu.** Veškeré priority, implementační body, stav, rozhodnutí, CI, nápověda, CAN komunikace a audity jsou vedeny pouze zde. Ostatní technické dokumenty jsou specifikace nebo důkazní podklady, nikoli další plány.
+>
+> **Číslování:** hlavní oblast je 1.0, její body 1.1, 1.2 atd.; další hlavní oblast je 2.0. Čísla se nemění podle data ani větve.
+>
+> **Pracovní pravidlo:** dokončit celý související bod, změny spojit do jednoho commitu a teprve poté spustit CI. Neposílat commity po jednotlivých drobnostech. Bod není ověřený, dokud CI neprojde na přesném SHA.
+>
+> Dokument důsledně odděluje **fakta o protokolu**, **data konkrétního vozidla**, **diagnostickou interpretaci**, **opravárenská data**, **odhady** a **UI**. Nevymýšlet signály, CAN ID, limity, čísla dílů, postupy ani chování protokolu.
 
 ---
 
-## 1. Product goal
+## 1.0 Product goal
 
 Build an open, modular Android automotive diagnostics and automation platform around **WiCAN PRO**, usable across ICE, hybrid, PHEV and EV vehicles.
 
@@ -33,7 +39,7 @@ The architecture must work for **all supported cars**, not just Tesla. Tesla is 
 
 ---
 
-# 2. Core architecture
+## 2.0 Core architecture
 
 The common vehicle model is:
 
@@ -73,7 +79,7 @@ CAN / ELM / SLCAN framing
 WiCAN transport
 ```
 
-### Architectural rule
+### 2.1 Architectural rule
 
 Transport code must not contain Tesla, Škoda, VW, Hyundai, Kia, BMW, etc. business meaning.
 
@@ -85,7 +91,7 @@ Repair knowledge must not be hard-coded into a DTC parser.
 
 ---
 
-# 3. Communication and WiCAN PRO
+## 3.0 Communication and WiCAN PRO
 
 ## 3.1 Automatic protocol detection
 
@@ -170,7 +176,7 @@ This Diagnostic Event Stream becomes the common backbone for UI, logging, replay
 
 ---
 
-# 4. Communication performance and adaptive sampling
+## 4.0 Communication performance and adaptive sampling
 
 The application must measure communication instead of pretending that the requested sampling rate is always achieved.
 
@@ -187,7 +193,7 @@ Track where possible:
 - queue/backpressure;
 - bus load when raw CAN statistics permit it.
 
-## Sampling modes
+## 4.1 Sampling modes
 
 User-selectable target rates:
 
@@ -213,7 +219,7 @@ Hardware CAN filtering should be used when supported, including ESP32-S3/TWAI fi
 
 ---
 
-# 5. ELM327 / OBD-II protocol foundation
+## 5.0 ELM327 / OBD-II protocol foundation
 
 Implement typed protocol responses rather than passing raw strings directly to UI.
 
@@ -232,9 +238,9 @@ Required foundations:
 
 Existing Mode 01 support must be evolved into a registry-driven decoder system rather than a small hard-coded PID list.
 
-## Generic OBD-II target coverage
+## 5.1 Generic OBD-II target coverage
 
-### Mode 01 — current data
+### 5.2 Mode 01 — current data
 
 Build a PID registry supporting, as evidence permits:
 
@@ -255,23 +261,23 @@ Build a PID registry supporting, as evidence permits:
 
 Existing implementation currently includes a small set such as RPM, speed, coolant temperature and MAP; do not treat this as complete.
 
-### Mode 02 — freeze frame
+### 5.3 Mode 02 — freeze frame
 
 Parse and associate freeze-frame PIDs with the DTC/event that caused the frame where available.
 
-### Mode 03 — stored DTCs
+### 5.4 Mode 03 — stored DTCs
 
 Implement protocol-level parsing first, then pass normalized DTC objects to the knowledge layer.
 
-### Mode 04 — clear DTCs
+### 5.5 Mode 04 — clear DTCs
 
 Keep clearing explicitly separated from read-only diagnostics. It must require deliberate user action and clear safety/confirmation semantics.
 
-### Mode 05 — oxygen sensor monitoring
+### 5.6 Mode 05 — oxygen sensor monitoring
 
 Support where the vehicle/ECU exposes standard Mode 05 data.
 
-### Mode 06 — on-board monitoring
+### 5.7 Mode 06 — on-board monitoring
 
 This is critical for non-continuous monitors such as the previously discussed EGR example.
 
@@ -294,11 +300,11 @@ Example discussed: Škoda Fabia EGR monitor with current approximately 2.222%, m
 
 **Important:** Mode 06 limits are monitor/ECU/vehicle specific. Never generalize one vehicle's limits to all vehicles.
 
-### Mode 07 / Mode 0A
+### 5.8 Mode 07 / Mode 0A
 
 Support pending and permanent DTCs where exposed.
 
-### Mode 09
+### 5.9 Mode 09
 
 Support identification data such as:
 
@@ -307,13 +313,13 @@ Support identification data such as:
 - calibration verification numbers;
 - other standardized identifiers as supported.
 
-### Multi-ECU
+### 5.10 Multi-ECU
 
 The architecture must permit multiple ECUs to answer the same standardized request and must preserve ECU identity/source for every response.
 
 ---
 
-# 6. ECU discovery / full vehicle scan
+## 6.0 ECU discovery / full vehicle scan
 
 The application should be able to discover as many reachable modules as the vehicle/protocol permits, for example:
 
@@ -353,7 +359,7 @@ Hard-coded address mappings may exist only as **illustrative/profile data** and 
 
 ---
 
-# 7. Vehicle identity and capability model
+## 7.0 Vehicle identity and capability model
 
 Create a vehicle-scoped identity model containing, where known:
 
@@ -378,7 +384,7 @@ A signal should be considered exact only when the vehicle/ECU/profile scope supp
 
 ---
 
-# 8. Live Data Engine
+## 8.0 Live Data Engine
 
 The user must be able to select **1–16 live values** simultaneously.
 
@@ -400,7 +406,7 @@ HTML5 Canvas/WebGL was discussed as a possible rendering direction for high-freq
 
 ---
 
-# 9. Standard ICE live data
+## 9.0 Standard ICE live data
 
 Where the vehicle supports the measurement, target:
 
@@ -431,7 +437,7 @@ The app must distinguish:
 
 ---
 
-# 10. EV / hybrid live data
+## 10.0 EV / hybrid live data
 
 Use the same architecture, but expose EV-specific measurements when supported:
 
@@ -459,7 +465,7 @@ Never invent a Tesla signal/CAN ID or universal EV threshold.
 
 ---
 
-# 11. EV battery health analysis
+## 11.0 EV battery health analysis
 
 Battery health must be an orchestration layer over measured evidence, not a single guessed SoH number.
 
@@ -492,7 +498,7 @@ Status-only isolation information must never be converted into a fabricated resi
 
 ---
 
-# 12. Dashboard
+## 12.0 Dashboard
 
 Create configurable dashboard widgets/gauges for values such as:
 
@@ -511,7 +517,7 @@ Dashboard configuration must be profile/data driven rather than vehicle logic em
 
 ---
 
-# 13. HUD / mirrored display
+## 13.0 HUD / mirrored display
 
 Provide a HUD mode intended for windshield reflection.
 
@@ -529,7 +535,7 @@ The HUD uses the same Live Data / Dashboard data source as the normal UI.
 
 ---
 
-# 14. Diagnostic Event Stream and evidence model
+## 14.0 Diagnostic Event Stream and evidence model
 
 Every important diagnostic fact should be traceable to evidence.
 
@@ -566,7 +572,7 @@ This prevents an unsupported or missing feature from silently becoming PASS/FAIL
 
 ---
 
-# 15. Raw CAN tools
+## 15.0 Raw CAN tools
 
 Implement a proper raw CAN layer and UI tools for:
 
@@ -587,7 +593,7 @@ Implement a proper raw CAN layer and UI tools for:
 
 ---
 
-# 16. Capture / replay / simulator
+## 16.0 Capture / replay / simulator
 
 All new decoders should be testable without a real vehicle.
 
@@ -605,7 +611,7 @@ The simulator/replay path is the first validation layer before real-vehicle test
 
 ---
 
-# 17. DTC architecture
+## 17.0 DTC architecture
 
 The DTC pipeline must be:
 
@@ -649,7 +655,7 @@ A component/part shortcut is allowed only when a source explicitly supports it o
 
 ---
 
-# 18. Repair intelligence — DTC to mechanic-ready information
+## 18.0 Repair intelligence — DTC to mechanic-ready information
 
 This is a major product requirement.
 
@@ -689,7 +695,7 @@ Never present an invented exact price, part number, labor time or procedure.
 
 ---
 
-# 19. Exact vehicle matching for repair data
+## 19.0 Exact vehicle matching for repair data
 
 Repair knowledge must be matched against:
 
@@ -712,7 +718,7 @@ If exact matching cannot be proven, the UI must say that the information is appr
 
 ---
 
-# 20. Repair source hierarchy
+## 20.0 Repair source hierarchy
 
 Preferred evidence order:
 
@@ -739,7 +745,7 @@ Copyright rule: do not copy large proprietary/OEM manuals into the repository. S
 
 ---
 
-# 21. Tesla reference source
+## 21.0 Tesla reference source
 
 The Tesla public Model Y DIY documentation supplied during the session is an important public reference:
 
@@ -760,11 +766,11 @@ For high-voltage procedures, the application must preserve the source's qualific
 
 ---
 
-# 22. Labor and price estimation
+## 22.0 Labor and price estimation
 
 The application needs a transparent estimate engine.
 
-## Labor classes
+## 22.1 Labor classes
 
 Support:
 
@@ -783,7 +789,7 @@ User settings should include:
 - markup;
 - preferred parts source.
 
-## Parts data
+## 22.2 Parts data
 
 Each part record should preserve:
 
@@ -800,7 +806,7 @@ Each part record should preserve:
 - availability/link;
 - confidence.
 
-## Total estimate
+## 22.3 Total estimate
 
 ```text
 parts subtotal
@@ -814,7 +820,7 @@ If only a range is available, show a range and explain its origin.
 
 ---
 
-# 23. Professional repair data integrations
+## 23.0 Professional repair data integrations
 
 Professional data providers were discussed as possible integration targets, not as data that may simply be copied into the open-source repository.
 
@@ -830,7 +836,7 @@ Provider access must be explicit: public, licensed, authenticated, unavailable, 
 
 ---
 
-# 24. Repair procedure model
+## 24.0 Repair procedure model
 
 Create a structured `RepairProcedure` model containing:
 
@@ -868,11 +874,11 @@ Procedure types should distinguish at least:
 
 ---
 
-# 25. Two repair UI modes
+## 25.0 Two repair UI modes
 
 Discussed product concept:
 
-### "Jsem doma"
+### 25.1 "Jsem doma"
 
 For a skilled DIY user:
 
@@ -887,7 +893,7 @@ For a skilled DIY user:
 - post-repair checks;
 - direct source link.
 
-### "Jsem v servisu"
+### 25.2 "Jsem v servisu"
 
 For professional use:
 
@@ -904,7 +910,7 @@ The app must not lower safety requirements in DIY mode.
 
 ---
 
-# 26. Pre-purchase / automatic diagnostic workflow
+## 26.0 Pre-purchase / automatic diagnostic workflow
 
 Implement a state machine for automated testing.
 
@@ -940,7 +946,7 @@ Unsupported steps must remain `UNAVAILABLE`/`UNKNOWN`; they must not become PASS
 
 ---
 
-# 27. Report model
+## 27.0 Report model
 
 Reports should preserve:
 
@@ -968,7 +974,7 @@ Reports should be useful for a private owner, buyer, technician and service disc
 
 ---
 
-# 28. Knowledge Base runtime
+## 28.0 Knowledge Base runtime
 
 The current `DtcKnowledge` concept should evolve into a general knowledge runtime containing:
 
@@ -990,7 +996,7 @@ Knowledge lookup must be deterministic and testable.
 
 ---
 
-# 29. Vehicle profiles
+## 29.0 Vehicle profiles
 
 Vehicle profiles are the scalable mechanism for manufacturer-specific information.
 
@@ -1012,7 +1018,7 @@ External WiCAN profile/reverse-engineering projects discussed during the session
 
 ---
 
-# 30. Manufacturer expansion
+## 30.0 Manufacturer expansion
 
 After generic OBD + Tesla/EV foundations, expand through profiles/protocol layers to:
 
@@ -1040,7 +1046,7 @@ Protocol foundations should include, as required by the vehicle:
 
 ---
 
-# 31. UDS / service framework
+## 31.0 UDS / service framework
 
 Future read-oriented UDS foundations should support, where verified:
 
@@ -1062,7 +1068,7 @@ All WRITE/coding/adaptation/service-actuation functionality is:
 
 ---
 
-# 32. Automation / MQTT / Home Assistant
+## 32.0 Automation / MQTT / Home Assistant
 
 Extend the same diagnostic event and measurement model to:
 
@@ -1081,7 +1087,7 @@ Automation must operate on typed events/measurements, not UI strings.
 
 ---
 
-# 33. UI information quality
+## 33.0 UI information quality
 
 Every important value should expose a compact information/tooltip mechanism.
 
@@ -1107,7 +1113,7 @@ The UI must make it visually obvious when a value is:
 
 ---
 
-# 34. Safety rules — non-negotiable
+## 34.0 Safety rules — non-negotiable
 
 1. Read-only is the default.
 2. Never invent CAN IDs, signals, PID scaling, thresholds or repair procedures.
@@ -1127,11 +1133,11 @@ The UI must make it visually obvious when a value is:
 
 ---
 
-# 35. Implementation sequence
+## 35.0 Implementation sequence
 
 This is the agreed progression. Work incrementally; each stage should compile and have tests before the next major layer is added.
 
-## P0 — Architecture and evidence foundation
+## 35.1 P0 — Architecture and evidence foundation
 
 - [ ] Vehicle identity/scope model
 - [ ] ECU identity/capability model
@@ -1142,7 +1148,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] repository architecture cleanup
 - [ ] update stale AI handoff/context docs
 
-## P1 — WiCAN communication foundation
+## 35.2 P1 — WiCAN communication foundation
 
 - [ ] transport abstraction
 - [ ] TCP/ELM framing robustness
@@ -1154,7 +1160,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] capability discovery
 - [ ] simulator/replay fixtures
 
-## P2 — Protocol stack
+## 35.3 P2 — Protocol stack
 
 - [ ] typed ELM responses
 - [ ] OBD-II normalizer
@@ -1163,7 +1169,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] multi-ECU support
 - [ ] CAN frame parser/filter/stats
 
-## P3 — Generic OBD
+## 35.4 P3 — Generic OBD
 
 - [ ] registry-driven Mode 01
 - [ ] supported-PID discovery
@@ -1178,7 +1184,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] Mode 0A permanent DTC
 - [ ] readiness
 
-## P4 — ECU discovery
+## 35.5 P4 — ECU discovery
 
 - [ ] functional scan
 - [ ] physical ECU discovery
@@ -1187,7 +1193,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] capability persistence
 - [ ] multi-ECU DTC aggregation
 
-## P5 — Live Data + UI
+## 35.6 P5 — Live Data + UI
 
 - [ ] 1–16 selectable values
 - [ ] rolling graphs
@@ -1197,7 +1203,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] sampling controls
 - [ ] communication quality display
 
-## P6 — Tesla READ profile
+## 35.7 P6 — Tesla READ profile
 
 - [ ] exact vehicle/profile matching
 - [ ] verified signal catalog
@@ -1205,7 +1211,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] EV measurements
 - [ ] service/DIY source metadata
 
-## P7 — EV health
+## 35.8 P7 — EV health
 
 - [ ] STATIC/LOAD/RECOVERY/TREND/CONFIDENCE
 - [ ] cell spread context
@@ -1216,7 +1222,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] drive-unit analysis
 - [ ] EV report
 
-## P8 — Repair intelligence
+## 35.9 P8 — Repair intelligence
 
 - [ ] RepairSource
 - [ ] RepairProcedure
@@ -1231,7 +1237,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] transparent estimates
 - [ ] source links/provenance
 
-## P9 — Pre-purchase automation/reporting
+## 35.10 P9 — Pre-purchase automation/reporting
 
 - [ ] test state machine
 - [ ] evidence aggregation
@@ -1239,7 +1245,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] PASS/FAIL only where supported
 - [ ] repair-cost summary
 
-## P10 — Knowledge/provider layer
+## 35.11 P10 — Knowledge/provider layer
 
 - [ ] OEM source registry
 - [ ] licensed provider adapters
@@ -1247,7 +1253,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] offline/cache behavior
 - [ ] revision/update handling
 
-## P11 — Remote/automation
+## 35.12 P11 — Remote/automation
 
 - [ ] MQTT
 - [ ] Home Assistant
@@ -1256,7 +1262,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] geofence
 - [ ] charge-cost / vampire drain
 
-## P12 — Additional vehicle families
+## 35.13 P12 — Additional vehicle families
 
 - [ ] VAG
 - [ ] Hyundai/Kia
@@ -1266,7 +1272,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 - [ ] Nissan/Mitsubishi
 - [ ] Toyota/Ford/GM/Stellantis/Volvo/Polestar
 
-## P13 — Isolated WRITE framework
+## 35.14 P13 — Isolated WRITE framework
 
 - [ ] UDS service framework
 - [ ] explicit capability gates
@@ -1277,7 +1283,7 @@ This is the agreed progression. Work incrementally; each stage should compile an
 
 ---
 
-# 36. Concrete code components to implement
+## 36.0 Concrete code components to implement
 
 The next code pass should introduce or evolve components with responsibilities similar to:
 
@@ -1348,11 +1354,11 @@ Exact package paths may differ from this sketch; responsibilities are the import
 
 ---
 
-# 37. Required tests
+## 37.0 Required tests
 
 At minimum, create automated tests for:
 
-### Transport
+### 37.1 Transport
 
 - fragmented TCP response;
 - prompt handling;
@@ -1361,7 +1367,7 @@ At minimum, create automated tests for:
 - malformed response;
 - metrics.
 
-### OBD
+### 37.2 OBD
 
 - Mode 01 known PIDs;
 - supported-PID bitmap;
@@ -1370,7 +1376,7 @@ At minimum, create automated tests for:
 - Mode 09 VIN;
 - multi-ECU response handling.
 
-### ISO-TP/UDS
+### 37.3 ISO-TP/UDS
 
 - single-frame;
 - first/consecutive frames;
@@ -1378,7 +1384,7 @@ At minimum, create automated tests for:
 - multi-frame reassembly;
 - negative response parsing.
 
-### Vehicle profile
+### 37.4 Vehicle profile
 
 - exact match;
 - partial match;
@@ -1387,7 +1393,7 @@ At minimum, create automated tests for:
 - wrong ECU software;
 - verification state propagation.
 
-### Repair intelligence
+### 37.5 Repair intelligence
 
 - DTC without repair mapping;
 - DTC with possible causes but no confirmed part;
@@ -1399,7 +1405,7 @@ At minimum, create automated tests for:
 - unsupported procedure;
 - exact vs approximate vehicle scope.
 
-### Safety
+### 37.6 Safety
 
 - unsupported step never becomes PASS;
 - replay never transmits by default;
@@ -1408,7 +1414,7 @@ At minimum, create automated tests for:
 
 ---
 
-# 38. Definition of done for each feature
+## 38.0 Definition of done for each feature
 
 A feature is not considered complete merely because a decoder exists.
 
@@ -1427,7 +1433,7 @@ It is complete when:
 
 ---
 
-# 39. Existing repository work to preserve
+## 39.0 Existing repository work to preserve
 
 The repository already contains the following important foundations that should be evolved rather than discarded:
 
@@ -1439,14 +1445,14 @@ The repository already contains the following important foundations that should 
 - `DiagnosticTooltips`;
 - `Mode01Decoder`;
 - simulator/replay concepts;
-- existing ROADMAP / FEATURE_PROPOSALS / REFERENCES documentation;
+- the single master plan and REFERENCES documentation;
 - existing repair-knowledge architecture document.
 
-Any stale document that claims Mode 01 is completely absent must be corrected to reflect the actual implementation.
+Any stale document that claims Mode 01 is completely absent must be corrected to reflect the actual implementation. Separate implementation backlogs and roadmaps are not maintained; their requirements are consolidated into this file.
 
 ---
 
-# 40. Final product principle
+## 40.0 Final product principle
 
 The application should behave like a diagnostic platform, not a collection of hard-coded screens:
 
@@ -1481,50 +1487,276 @@ The same pipeline must support ICE, hybrid, PHEV and EV vehicles.
 
 ---
 
-# CAN Learning & Automation — priority addition (2026-12-30)
+---
 
-**Priority:** P0 / highest active feature priority. This feature stream takes precedence over opening unrelated feature streams until its first complete vertical slice is tested and stable.
+## 41.0 CAN Learning & Automation
 
-**Specification:** `docs/CAN_LEARNING_AUTOMATION.md`.
+**Priority:** P0 / highest active implementation stream. Target hardware is WiCAN PRO; the initial reference vehicle is Tesla Model Y Performance 2023. No undocumented vehicle-specific CAN IDs, bit meanings, units or commands are assumed.
 
-**Target:** WiCAN PRO + Tesla Model Y Performance 2023 profile, without assuming any undocumented Tesla CAN IDs or signal meanings.
+### 41.1 Product goal and learning workflow
 
-## Required workflow
+1. Connect WiCAN PRO through a firmware-verified passive CAN RX path.
+2. Start a bounded capture and record capture quality, transport, firmware, bitrate and timestamps.
+3. Record an operator marker immediately before and after a manually performed vehicle action.
+4. Build non-overlapping baseline, event and post-event settling windows.
+5. Compare the windows and show candidate CAN IDs, changed payload bytes/bits, cadence, counters and capture quality.
+6. Repeat the same experiment and run negative/control trials.
+7. Save a candidate only with raw-capture hash, experiment markers, vehicle/firmware/transport scope, algorithm version and exact evidence references.
+8. Promote a candidate only after repeatability, independent evidence and explicit semantic verification.
+9. Use verified semantic events as automation triggers; never treat a correlated raw frame as a command.
 
-1. Start an explicitly passive SLCAN/CAN RX capture using the existing live stream and bounded capture recorder.
-2. Mark operator actions with monotonic timestamps (action started, action completed, optional notes).
-3. Build non-overlapping baseline, event and post-event windows.
-4. Reuse `CanMiningDiff`, `CanMiningFrameClassifier`, `CanMiningCounterFilter` and `CanMiningCandidateScorer` to identify event-correlated candidates.
-5. Repeat trials and run negative/control experiments before increasing confidence.
-6. Store event candidates with raw capture hash, experiment markers, vehicle/firmware/transport scope, algorithm version and exact evidence references.
-7. Export/import reusable event profiles without VIN, credentials, device secrets or precise location by default.
-8. Build data-driven automation rules with dry-run/replay, stale-data gates, debounce, cooldown and audit history.
-9. Add Android BLE proximity as a separate trigger provider; use RSSI hysteresis/dwell and secondary conditions because RSSI is not an exact distance measurement.
-10. Execute vehicle actions only through a separately verified, authenticated and authorized provider. Tesla unlock must not be inferred from or invoked by replaying observed CAN frames.
+### 41.2 CL-001 to CL-010 delivery sequence
 
-## Implementation order
+- **CL-001 — passive capture lifecycle:** start/pause/resume/stop, monotonic timestamps plus wall-clock anchor, bounded buffering, loss/overrun accounting, disconnect/reconnect handling and reuse of autodiag-can-capture-v1.
+- **CL-002 — event markers and experiment timeline:** timestamped action-start/action-complete/note markers, repeated trials, non-overlapping baseline/event/post windows and pause/resume integration.
+- **CL-003 — differential analysis:** integrate CanMiningDiff, CanFrameView and CanCaptureMiningAdapter; compare IDs, DLC, bytes/bits, cadence and bursts; handle malformed, sparse, unsorted and incomplete captures.
+- **CL-004 — candidate classification/confidence:** periodic/event/mixed/unknown classification; repeatability, negative controls, timing alignment, sample count and capture quality; correlation is not causation.
+- **CL-005 — event library/provenance:** raw hashes, vehicle/VIN scope, ECU/software identity, firmware, transport, capture configuration, algorithm version and verification history; versioned export/import.
+- **CL-006 — automation builder:** typed rules, dry-run/replay, stale-data gates, debounce, cooldown, duplicate suppression, cancellation and audit history.
+- **CL-007 — BLE proximity:** RSSI hysteresis, dwell time, lost-signal timeout, background permission handling and a second condition; RSSI is not an exact distance.
+- **CL-008 — authenticated action providers:** separate provider for each vehicle action; Tesla Fleet API where supported, otherwise only a separately reviewed Verified CAN Command Provider.
+- **CL-009 — physical WiCAN PRO validation:** exact hardware revision, firmware, bus/channel, bitrate and transport compatibility.
+- **CL-010 — Czech-first UI and end-to-end acceptance:** capture quality, experiment timeline, evidence inspection, confidence explanation, event library and safe activation flow.
 
-- CL-001 passive capture lifecycle and capture-quality accounting.
-- CL-002 event markers and experiment windows.
-- CL-003 differential analysis integration and deterministic edge-case coverage.
-- CL-004 repeatability-aware event classification and explainable confidence.
-- CL-005 provenance-backed event library and portable profiles.
-- CL-006 automation builder and dry-run/audit controls.
-- CL-007 BLE proximity trigger.
-- CL-008 authenticated action-provider boundary for approved actions.
-- CL-009 physical WiCAN PRO and exact firmware/transport verification.
-- CL-010 Czech-first UI and end-to-end acceptance.
+### 41.3 CAN-mining analysis milestones
 
-## Safety invariants
+- **M1 — capture ingest:** capture-v1 compatibility, timestamp ordering, frame parsing, queue/backpressure and transport metadata.
+- **M2 — event-window diff:** deterministic baseline/event/post comparisons and event-correlated candidates.
+- **M3 — counter/checksum candidates:** identify rolling counters and checksum-like fields only as hypotheses; do not generate live commands from them.
+- **M4 — evidence packs and schemas:** portable event profiles, provenance, hashes, versioned schema and migration tests.
+- **M5 — source/firmware regression:** compare firmware/transport revisions and preserve known-good fixtures.
 
-- Passive capture only; no implicit CAN TX or diagnostic request.
+### 41.4 UI and evidence requirements
+
+The UI has five linked areas: CAN Learning (adapter/RX-only/capture quality), Experiment (timeline/markers/repeats), Analysis (candidate changes and source frames), Event Library (scope/provenance/status) and Automation Builder (trigger/conditions/provider/dry-run/audit). User-facing text is Czech-first and explains candidate, confidence and verification.
+
+A single experiment is never enough to claim semantic certainty. Preserve exact frame/time references and raw evidence. Shareable profiles omit VIN, credentials, device secrets and precise location by default.
+
+### 41.5 Safety invariants
+
+- Passive capture is RX-only and never emits a CAN frame or diagnostic request.
+- Read-only OBD/UDS requests are a separate, explicitly started diagnostic session.
+- Approved vehicle-control TX is a third, separate path governed by section 42.0.
 - Never replay captured frames to a live vehicle.
-- A correlated frame is a hypothesis, not a command or proof of causation.
+- A correlated frame is a hypothesis, not proof of causation or a command.
 - No immobilizer/key-pairing/security-gateway bypass or authentication circumvention.
 - Unverified raw IDs/payloads cannot trigger executable vehicle actions.
-- WRITE/COMMAND remains isolated, default-off, explicitly confirmed and separately safety-reviewed.
-- Simulator/replay tests precede any physical vehicle validation; no real-vehicle write is the first test.
+- Simulator/replay tests precede physical validation; a real-vehicle write is never the first test.
+- No automation may silently promote a candidate to a verified action.
 
-## Current implementation note
+### 41.6 Current implementation status
 
-The existing bounded `CanCapture`, `SlcanCanFrameStream` and `SlcanCaptureController` are the capture foundation. The existing `autodiag-can-capture-v1` artifact remains canonical. The first implementation slice adds experiment marker/window models and pause/resume/annotation support to the existing controller. It is not complete until Android core tests, app debug build and exact-SHA CI succeed, followed by physical WiCAN RX validation.
+- CL-001: existing capture-v1, SLCAN RX stream and bounded capture foundation; complete capture-quality/hardware validation remains open.
+- CL-002: experiment markers, action timestamps, pause/resume and window model implemented on feat/can-mining-pipeline; exact-SHA CI validation is pending.
+- CL-003: CanMiningDiff exists and the experiment-to-diff integration test is present; CI validation is pending.
+- CL-004: classifier, counter filter and candidate scorer foundations exist; repeatability/negative-control acceptance remains open.
+- CL-005 to CL-010: not complete; implement in dependency order.
+- The base commit 558b871e0a310ba7adedd260a1b17380e008c13e exposed an undefined decoder-candidate API in GitHubDiagnosticDataProvider. The first consolidated CI run also exposed a missing OutlanderMeasurementVerification type in OutlanderPhevEvidenceSession; this amendment reuses the shared capability VerificationState and adds a round-trip test. The next run exposed stale unused LiveDataScreen imports, a call to a nonexistent ObdPidRegistry.all() API, and a test referencing an unimplemented DtcKnowledgeEntry/RepairIntelligenceResolver; these are corrected by removing unused imports, using the existing registry definitions and testing the existing RepairIntelligence model directly. The subsequent build isolated one Compose Sparkline drawLine overload error (missing explicit color), now fixed using the theme color. The unit-test compiler then found an out-of-range Int literal in the CAN frame fixture; 0xF8 is now explicitly converted to Byte. Do not mark CL-002 verified or merge PR #22 until Android Core CI and CodeQL pass on the exact final SHA.
+
+---
+
+## 42.0 Programmable buttons and controlled CAN TX
+
+**Decision:** recorded 2026-12-20. The former blanket prohibition of CAN TX is superseded. Controlled CAN TX is allowed only through a dedicated, reviewed command boundary. This does not change the RX-only nature of passive capture.
+
+### 42.1 Separate providers and data paths
+
+Keep these interfaces separate:
+
+1. **Passive CAN RX:** observe and capture only.
+2. **Read-only diagnostic provider:** explicitly initiated OBD/UDS requests with typed allowlists.
+3. **Local action provider:** snapshots, bookmarks, reports, notifications and capture controls.
+4. **MQTT/Home Assistant provider:** authenticated, predefined integration events.
+5. **Tesla Fleet API provider:** official authenticated cloud actions and vehicle state.
+6. **Verified CAN Command Provider:** only approved semantic CAN control actions.
+
+No UI or automation rule may call a generic raw send(frame) API.
+
+### 42.2 Verified CAN Command Provider
+
+Every command template must be versioned and carry: semantic action ID, exact vehicle/build/software scope, bus, bitrate, message layout, source provenance, confidence, preconditions, expected state transition, timeout, stop/cancel behavior, rate/burst limits and read-back method.
+
+The policy gate must enforce:
+- default deny and a per-vehicle/per-command allowlist;
+- exact capability and firmware checks;
+- explicit user opt-in and action-specific confirmation;
+- precondition re-check immediately before transmission;
+- one-shot execution, idempotency and cooldown;
+- hard message-rate/burst limits;
+- cancellation and timeout;
+- state read-back;
+- no blind retry after an uncertain result;
+- complete audit without credentials or unnecessary sensitive payloads.
+
+A DBC entry or one correlated capture is not sufficient proof that a frame is a safe command. No raw hex console, arbitrary payload entry, unrestricted macro, replay-to-vehicle or generic J2534 transmit path is exposed to normal automation.
+
+### 42.3 WiCAN PRO hardware and firmware verification
+
+WiCAN PRO firmware documentation describes SLCAN/GVRET and CAN Monitor transmit capability in Normal mode; Listen-only is the passive observation mode. This proves a firmware-level TX capability, not that a specific bus, vehicle command or AutoDiag action is safe.
+
+Before enabling TX, verify the exact hardware revision, installed firmware (do not assume stable 4.52 versus 6.x beta), exposed CAN channel, bus mapping, transceiver, bitrate, termination, sleep/wake behavior and transport. Start with passive Listen-only capture and bench/simulator tests. Do not silently upgrade firmware. J2534 PassThru remains outside the normal action path.
+
+Tesla service document CD-20-17-001 describes a third-party CAN interface at X181/J1962 for applicable Model 3/Y configurations, including CAN-H/CAN-L and 500 kbit/s. Exact VIN/build applicability and the user's physical wiring must be verified; the bulletin is not Tesla endorsement of aftermarket control. Use a reversible adapter, not factory-wire splicing.
+
+### 42.4 Reprogrammable low-cost physical buttons
+
+The button sends a typed gesture/event, not raw CAN commands. AutoDiag resolves that event to a reviewed semantic action.
+
+- **BLE HID:** simplest compatibility option for short/double/long key gestures; device allowlisting is still required because a HID keycode is not secure identity.
+- **DIY BLE:** nRF52840-class board with physical buttons, battery management and USB-C data/configuration; secure BLE GATT configuration for mobile and USB-C configuration/update for PC.
+- **Wi-Fi button:** ESP32-S3/C3 class board for powered devices; authenticated MQTT/TLS, per-device credentials, event IDs, replay/staleness checks.
+- USB-C connector presence alone does not prove data/configuration support.
+- One versioned profile format supports device selection, short/double/long assignment, typed action, bounded parameters, provider/capability/safety preview, USB-C or secure BLE transfer, read-back/hash verification and rollback.
+
+### 42.5 Action catalogue and Tesla boundary
+
+Candidate families include liftgate/frunk, locks, charging, climate, windows, lights/mirrors, diagnostics, notifications and Home Assistant. Every action must state its provider and verified capability. Use Tesla Fleet API first where the official endpoint supports the operation. Do not assume every S3XY feature is a CAN command.
+
+Driver-assistance actions (steering, braking, acceleration, Autopilot or lane changes) are excluded. No automatic rule may unlock/open/close/actuate or alter security settings without explicit opt-in and an action-specific safety review.
+
+### 42.6 Delayed liftgate-close example
+
+The target example is a rear-button double press followed by a configurable 5/10/15-second countdown. Any further press, cancel action, loss of connection or failed precondition cancels it. Immediately before execution, re-check Park state, liftgate state, provider health and required safety conditions. The first implementation ends in hold-to-confirm; unattended close stays disabled until separate safety review. After one approved command, read back state and report success, rejection or uncertain outcome. The user must supervise movement and ensure the area is clear.
+
+---
+
+## 43.0 CI, automated help, CAN communication, quality checks and audit
+
+### 43.1 CI baseline reliability and efficient execution
+
+**Current implementation point:** restore a valid Android build/test gate and prevent obsolete duplicate CI runs.
+
+- Android Core CI runs :core:testDebugUnitTest and :app:assembleDebug on Android source/workflow changes.
+- CodeQL compiles the Kotlin/Java project from android/ and analyzes the resulting code.
+- Both workflows use concurrency groups keyed by github.head_ref || github.ref_name with cancel-in-progress: true and explicit job timeouts, so push/PR duplicates for one branch collapse into one active run.
+- Feature branches are validated by pull_request workflows; direct push workflows run on main, with workflow_dispatch for explicit branch validation. Documentation-only commits do not trigger Android build CI.
+- The stale, unimplemented SignalDecoderDefinition/findDecoderCandidates path is removed from GitHubDiagnosticDataProvider until a typed data contract and parser actually exist.
+- One cohesive numbered point is one commit. Do not commit each minor edit; run CI once after the complete point. A failed gate blocks marking the point verified, not the next documentation update.
+- Status for this commit: implementation included; exact-SHA Android CI and CodeQL results must be checked before declaring this point verified.
+
+### 43.2 CAN Protocol Audit
+
+Automated protocol checks must cover SLCAN fragmentation, CR/LF boundaries, malformed/partial frames, standard and extended identifiers, RTR/error flags where supported, DLC/payload validation, timestamp monotonicity, ordering ties, reconnect boundaries and capture-v1 compatibility. Check that parser errors are visible and never silently become valid frames.
+
+### 43.3 CAN Test Lab and golden fixtures
+
+Maintain deterministic, versioned fixtures for known-good SLCAN/CAN traffic and malformed cases. Test baseline/event/post windows, changed IDs/bytes/bits, periodic/event/mixed traffic, counter/checksum noise, sparse frames, dropped frames, buffer overflow, repeatability, negative controls, export/import and migration. Every golden result must identify its fixture revision and expected output.
+
+### 43.4 Safety architecture gate
+
+Static and unit checks must prove that:
+- capture modules do not access TX;
+- replay/simulator output cannot reach a live vehicle transport;
+- read-only diagnostic requests use a separate typed interface;
+- vehicle-control TX is reachable only through Verified CAN Command Provider;
+- arbitrary frame/payload transmission is not exposed to UI or rule engine;
+- unverified candidates cannot be executable triggers;
+- no safety-critical operation is enabled by default.
+
+### 43.5 Help and documentation validation
+
+Czech-first help must explain every diagnostic state, confidence level, verification level, unavailable/error distinction, data source, vehicle scope and action consequence. Validate Markdown links, required help/tooltip coverage, code examples and the master-plan numbering. Do not create another help roadmap; track all gaps here.
+
+### 43.6 Static analysis and workflow security
+
+Add Kotlin lint/static analysis (Ktlint/Detekt after baseline and configuration are agreed), CodeQL, Actionlint and zizmor. Review workflow permissions, third-party action pinning, untrusted input handling, artifact exposure and secret boundaries. Avoid duplicate scanners that add runtime without distinct coverage; do not introduce automatic dependency upgrades as a substitute for review.
+
+### 43.7 Evidence and diagnostic-data auditor
+
+Validate manifest counts against actual files, schema versions, candidate/source provenance, vehicle/ECU scope, verification-state transitions, duplicate IDs, broken references, missing hashes and conflicting definitions. Candidates must remain candidates until evidence supports promotion. The auditor reports findings; it must not silently rewrite diagnostic facts.
+
+### 43.8 Hardware integration gate
+
+Public hosted CI uses simulator/fixtures only. Physical WiCAN PRO testing is a separate, explicitly enabled gate on an authorized dedicated runner or manual operator session. Start with passive RX. Controlled TX requires its own approval and bench test; no public workflow sends commands to a real vehicle.
+
+### 43.9 Scheduled audit
+
+A weekly audit may summarize stale documentation links, CI failures, untested modules, evidence gaps, safety-boundary changes and new TODO/FIXME debt. It may create a proposal/report for review; it must not autonomously modify safety-critical code, change verification states, commit or merge.
+
+### 43.10 CI evidence and artifacts
+
+Store test reports, coverage where available, lint/security outputs, CAN fixture audit results and build artifacts with the exact commit SHA and workflow run URL. A green result from another SHA is not evidence for the current point.
+
+---
+
+## 44.0 External research and evidence source strategy
+
+### 44.1 Source priority
+
+1. Official OEM service/wiring documentation and official API documentation.
+2. Exact-generation/vehicle-scoped signal databases and standards.
+3. Reproducible open-source implementations with inspected commit and license.
+4. Independent public research and bench evidence.
+5. Controlled passive captures from the exact vehicle/build.
+6. Community observations, clearly marked as lower-confidence research.
+
+### 44.2 Primary research sources
+
+- CAN/UDS architecture: outlandnish/tm3diag.
+- Tesla Model Y signal candidates: talas9/tesla_can_signals, OBDb/Tesla-Model-Y.
+- Telemetry/history: bassmaster187/TeslaLogger, tfoldi/fleetwise-iot-tesla3.
+- Android/live dashboards: ekr/candash, tomas7470/tesladash.
+- BMS observation architecture: clowrey/S3XY-BMS.
+- Vehicle identity: teslahunt/tesla-vin.
+- Tesla API/control vocabulary: timdorr/tesla-api, barnybug/tesla-cli, then current official Tesla Fleet API documentation.
+- Vehicle feature/actuator references: Tesla official service documents, Model Y checklist, liftgate/door-handle/charge-port projects, clearly scoped as references.
+- Defensive architecture: dimitrypo/openpilot and security research only for architecture/provenance lessons; do not import autonomous-control or exploit behavior.
+
+### 44.3 Extraction record and reuse rules
+
+For each external source record URL, owner/repository, inspected commit SHA, inspection date, license, useful files, extracted concept/data, classification (KEEP/ADAPT/VEHICLE_SPECIFIC/CONTROL/REFERENCE/REJECTED), target module, confidence, verification state, conflicts and safety limits. External code is reference architecture, not a runtime dependency or automatic proof of vehicle behavior. No proprietary binaries, encrypted databases, credentials or protected service content are copied.
+
+### 44.4 Known conflicts and unresolved evidence
+
+Tesla Model Y CAN 306 pack-current candidate and FleetWise Model 3 CAN 306 definition differ in encoding/bit layout. Preserve both with vehicle scope; do not merge or claim corroboration. Model 3 data is not automatically Model Y truth. VIN/model-year identity selects candidates but does not prove signal correctness. Cloud/API state, CAN state and UDS state remain separate evidence domains until independently correlated.
+
+---
+
+## 45.0 Community data contribution and privacy
+
+### 45.1 Consent and data minimization
+
+Contribution is opt-in and versioned: grant, decline and revoke. Default public contribution contains aggregated PID statistics and DTC counts, not raw VIN, precise location, credentials, device secrets or unrestricted free text. Client-side anonymization and PII screening are mandatory. Re-check consent immediately before upload; revoke/decline clears the local pending queue.
+
+### 45.2 Storage and upload
+
+Use a local queue with retry/backoff and a production ingestion endpoint with TLS, authentication, rate limiting, abuse controls and schema validation. Persist queue/configuration using Room or DataStore rather than volatile in-memory state. Keep GitHub write credentials out of the Android app.
+
+### 45.3 Production release gate
+
+Before public ingestion is enabled, provide user-facing privacy information, revocation controls, retention/deletion policy and a privacy/DPIA review appropriate to the deployment. Link ingestion to AutoDiag-WiCAN-Diagnostic-Data only through a documented versioned contract.
+
+---
+
+## 46.0 Deferred product features and proposals
+
+These are retained product targets, not promises of current support. Prioritize only after their dependencies and evidence gates are met.
+
+### 46.1 Standard OBD-II and technician features
+
+Freeze frame, readiness/I/M, multi-ECU DTC, Mode 05/06 where supported, Mode 09 identification, performance tests (for example 0–100 with GPS/OBD context), pre-STK/emissions summary and verified firmware capability probing.
+
+### 46.2 EV/PHEV and vehicle history
+
+Battery/cell heatmaps, charging curves, charge-cost tracking, 12 V/HV vampire-drain trends, drive-unit data, thermal matrices, offline last-known state, multi-vehicle/multi-device sessions and historical fingerprints. Every value remains scoped to what the vehicle actually exposes.
+
+### 46.3 UI, export and integrations
+
+Centralized Czech tooltips, drag-and-drop profile dashboards, state-aware notifications, community-verified signal import (initially UNVERIFIED), MDF4/ASAM export, geofencing and Home Assistant/MQTT. Sampling calibration is READ-only, gradually increases load, stops on bus errors and returns PARTIAL/INTERRUPTED as valid outcomes; implement only after simulator and physical WiCAN validation.
+
+### 46.4 Advanced/professional actions
+
+Custom PID, trip computer, component monitoring and deeper EV/PHEV BMS are READ-first. Coding/adaptation/service functions remain a separate high-risk WRITE area, Expert-mode/opt-in only, with exact vehicle scope, backup/recovery, simulator validation and explicit safety review.
+
+---
+
+## 47.0 Open research questions
+
+The following Car Scanner 2.1.50 extraction questions remain open and are not permission to guess:
+
+1. Mitsubishi isolation / 21 01: request/response mapping requires method-level evidence and preferably runtime capture.
+2. Exact CAN arbitration IDs and ECU addressing: reconstruct request/response headers; do not promote guessed IDs.
+3. ISO-TP implementation parameters: PCI parsing, block size, STmin and timeout values require code-level reconstruction.
+4. ISO 9141-2 / SAE J1850 boundary: identify the actual low-level decoder implementation.
+5. Embedded Mitsubishi database: extract the SQLite/resource bytes and schema before using it.
+6. Consult 3 wire format: reconstruct exact frame/request construction before implementation.

@@ -9,7 +9,7 @@ The project is documentation-first. Current authoritative architecture modules i
 - `docs/CAPABILITY_DISCOVERY.md` — what the vehicle/interface actually exposes
 - `docs/AUTOMATION_ENGINE.md` — sessions, rules, notifications, remote telemetry and AUTO TEST
 - `docs/DIAGNOSTIC_KNOWLEDGE_BASE.md` — DTC/alert explanations and source-linked OEM information
-- `docs/IMPLEMENTATION_TASKS.md` — active implementation backlog
+- `docs/TODAY_MASTER_PLAN_2026-09-02.md` — the only implementation plan and numbered backlog
 - battery/HV revision documents — evidence-based battery and Riso logic
 
 Historical/draft numbers must never silently become production thresholds.
@@ -71,7 +71,7 @@ Live data                     DTC / Alerts
       Remote telemetry     AUTO TEST
       MQTT / HA            report + replay
 
-* WRITE is isolated, disabled by default and outside initial milestones.
+* Controlled WRITE/CAN TX is isolated behind the Verified CAN Command Provider, default-deny and separately reviewed; passive capture remains RX-only.
 ```
 
 ## Capability-first behavior
@@ -168,17 +168,4 @@ Verification is scoped to vehicle generation, hardware, software and test condit
 
 ## Implementation order
 
-1. Data model and provenance/evidence model.
-2. Transport abstraction and simulator.
-3. CAN/OBD parsers and replay.
-4. Capability Discovery.
-5. Vehicle decoder framework.
-6. Battery STATIC/LOAD/RECOVERY/TREND engine.
-7. Battery fingerprint/history.
-8. Riso/HV isolation model.
-9. Diagnostic Knowledge Base.
-10. Automatic Health Check orchestration.
-11. Android UI and expert replay visualization.
-12. Automation/remote telemetry.
-13. Vehicle-specific profiles and evidence-backed thresholds.
-14. Additional manufacturers.
+The implementation sequence and current completion state are maintained only in `docs/TODAY_MASTER_PLAN_2026-09-02.md` (section 35.0 and the relevant feature sections). This architecture overview does not maintain a second implementation list.

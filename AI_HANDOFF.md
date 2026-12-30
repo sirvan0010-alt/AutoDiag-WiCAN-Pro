@@ -1,6 +1,6 @@
 # AI_HANDOFF.md — AutoDiag-WiCAN-Pro
 
-Živý handoff pro AI a vývojáře. Není roadmapa. Před prací vždy znovu ověř aktuální HEAD `main`.
+Živý handoff pro AI a vývojáře; není samostatný plán. Jediný plán je `docs/TODAY_MASTER_PLAN_2026-09-02.md`. Před prací vždy znovu ověř aktuální branch a HEAD, neodvozuj stav z tohoto historického handoffu.
 
 **Auditovaný code baseline `main`:** `85db5617360ee0a08bf4cb042760435211b86c3d`
 (*Add vehicle signal promotion evidence gate*, 2026-09-05).
@@ -87,8 +87,9 @@ běžícího runtime před dokončením předchozí fronty.
 
 ### Dokumentace / pravidla
 
-- `README.md`, `AI_CONTEXT.md`, `ROADMAP.md`
-- `docs/` včetně `CAPABILITY_DISCOVERY.md`, `AUTOMATION_ENGINE.md`, `PRE_PURCHASE_TEST.md`, `PRE_PURCHASE_EV_TEST.md`, `EV_ACCELERATION_BATTERY_ANALYSIS.md`, `IMPLEMENTATION_TASKS.md`, `DIAGNOSTIC_KNOWLEDGE_BASE.md` a dalších
+- `README.md`, `AI_CONTEXT.md` a `ROADMAP.md` (pouze odkaz)
+- `docs/TODAY_MASTER_PLAN_2026-09-02.md` — jediný plán projektu
+- Technické specifikace v `docs/` (např. `CAPABILITY_DISCOVERY.md`, `AUTOMATION_ENGINE.md`, `PRE_PURCHASE_TEST.md`, `PRE_PURCHASE_EV_TEST.md`, `EV_ACCELERATION_BATTERY_ANALYSIS.md`, `DIAGNOSTIC_KNOWLEDGE_BASE.md`); nejsou to paralelní plány
 - `AI_CONTEXT.md` nyní obsahuje explicitní repository/evidence synchronization rules
 - tento `AI_HANDOFF.md` popisuje code baseline a odděluje jej od následných dokumentačních commitů
 
@@ -143,15 +144,15 @@ SLCAN **neprohlašuje** OBD AVAILABLE jen proto, že TCP funguje.
 - AUTO TEST / PRE-PURCHASE orchestrace v kódu.
 - Adaptive sampling engine + time-series store.
 - MQTT / Home Assistant.
-- WRITE_COMMAND subsystem (izolovaný, default off).
+- Controlled CAN TX pouze přes samostatný Verified CAN Command Provider (default-deny, samostatné potvrzení a audit).
 
 **Důležité:** existence reverse-engineered evidence, candidate JSON nebo parseru sama o sobě neznamená `VERIFIED`.
 
 ---
 
-## 🔵 PLÁNOVÁNO
+## 🔵 Zbývající produktové cíle — detail a pořadí jsou pouze v hlavním plánu
 
-Zdroj produktových návrhů: `FEATURE_PROPOSALS.md` (sekce A–D).
+Odložené produktové návrhy a jejich priority jsou sloučené v hlavním plánu, sekce 46.0.
 
 Klíčové cíle uživatele (neodstraňovat):
 

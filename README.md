@@ -179,6 +179,8 @@ The goal is **not** to make a cosmetic WiCAN controller. WiCAN PRO remains the h
 
 ## Documentation entry point
 
+The single authoritative implementation plan is [`docs/TODAY_MASTER_PLAN_2026-09-02.md`](docs/TODAY_MASTER_PLAN_2026-09-02.md). All numbered work, priorities, CI, CAN, help and audit status live there.
+
 Before changing diagnostic architecture, read `docs/ARCHITECTURE_OVERVIEW.md`.
 
 For DTC/alert explanations, OEM procedures and source provenance, read `docs/DIAGNOSTIC_KNOWLEDGE_BASE.md`.

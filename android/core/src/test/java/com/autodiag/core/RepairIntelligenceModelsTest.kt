@@ -40,11 +40,10 @@ class RepairIntelligenceModelsTest {
             access = SourceAccess.COMMUNITY,
             verification = VerificationState.VERIFIED
         )
-        val dtc = DtcKnowledgeEntry("P0000", "Test", "Test explanation")
-        val intelligence = RepairIntelligenceResolver.resolve(
-            dtc = dtc,
+        val intelligence = RepairIntelligence(
+            dtcCode = "P0000",
             sources = listOf(source),
-            parts = listOf(
+            candidateParts = listOf(
                 RepairPart(
                     component = "candidate",
                     confidence = VerificationState.PARTIALLY_VERIFIED

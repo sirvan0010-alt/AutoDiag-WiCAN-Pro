@@ -23,18 +23,18 @@ The project is intentionally developed as a documented, testable platform rather
 
 Before architectural implementation, read:
 
-1. `README.md`
-2. `AI_HANDOFF.md`
-3. `ROADMAP.md`
-4. `docs/CAN_LEARNING_AUTOMATION.md` — P0 passive CAN learning, event markers, confidence, event library and safe automation.
-4. `docs/ARCHITECTURE_OVERVIEW.md`
-5. `docs/CAPABILITY_DISCOVERY.md`
-6. `docs/AUTOMATION_ENGINE.md`
-7. `docs/DIAGNOSTIC_KNOWLEDGE_BASE.md`
-8. `docs/LONG_TERM_FEATURE_PRESERVATION.md`
-9. relevant battery/HV documents
+1. README.md
+2. AI_HANDOFF.md
+3. docs/TODAY_MASTER_PLAN_2026-09-02.md — the single authoritative numbered plan for all product work, priorities, CI, CAN, help and audits.
+4. ROADMAP.md — pointer to the master plan only.
+5. docs/ARCHITECTURE_OVERVIEW.md
+6. docs/CAPABILITY_DISCOVERY.md
+7. docs/AUTOMATION_ENGINE.md
+8. docs/DIAGNOSTIC_KNOWLEDGE_BASE.md
+9. docs/LONG_TERM_FEATURE_PRESERVATION.md
+10. relevant battery/HV technical specifications
 
-`docs/IMPLEMENTATION_TASKS.md` is the active implementation backlog.
+There is no separate implementation backlog or feature roadmap. All numbered work and status live in the master plan; technical documents remain specifications/evidence, not competing plans.
 
 ## Permanent feature-preservation rule
 
@@ -75,12 +75,12 @@ Do not assume an undocumented protocol. Verify behavior against the current WiCA
 3. Every reverse-engineered signal must record its source and verification status.
 4. Use explicit statuses such as `unverified`, `partially_verified`, and `verified`.
 5. READ operations have priority over WRITE operations.
-6. WRITE/CAN-control functionality must be isolated, explicitly marked experimental, disabled by default, and protected by deliberate user confirmation.
+6. Controlled CAN TX is permitted only through the separate Verified CAN Command Provider, default-deny and disabled until explicit opt-in, exact vehicle/command verification, preconditions, rate limits, read-back and audit. Passive capture remains RX-only; captured frames are never replayed to a live vehicle.
 7. Never silently turn an unverified value into a confirmed diagnostic result.
 8. Do not replace working code without a concrete reason and regression tests.
 9. Significant changes require tests and relevant documentation updates.
 10. Preserve backward compatibility of the transport and core APIs whenever practical.
-11. Prefer small, reviewable commits.
+11. Complete one cohesive numbered point, group its related code/tests/docs into one commit, then run CI once on that complete commit. Do not commit every minor edit.
 12. When real vehicle data is unavailable, use the simulator and recorded captures instead of guessing.
 13. Do not hardcode a battery/Riso threshold from a single community post without evidence. Community values may be used as research input.
 14. Every production diagnostic threshold requires an evidence record, defined vehicle/test scope and verification status. Thresholds derived from observed vehicle behaviour, Watchdog/PHEV logs or independent testing are permitted when provenance is recorded.
@@ -150,7 +150,7 @@ A real vehicle must never be the first place where an untested write operation i
 
 Version: 0.1-dev
 
-Current repository state is actively evolving on `main`. Do not rely on a hard-coded commit SHA in this file; verify `main` at the start of each task. The current work includes the Android OBD foundation plus evidence/promotion-gate work for SEOBD/S3XY and Car Scanner research. These evidence additions are **not** vehicle verification.
+Repository state changes by branch. Do not assume main or a remembered SHA; verify the active branch and HEAD before every task. The current work includes the Android OBD foundation plus evidence/promotion-gate work for SEOBD/S3XY and Car Scanner research. These evidence additions are **not** vehicle verification.
 
 The separate `AutoDiag-WiCAN-Diagnostic-Data` repository is the canonical home for diagnostic evidence/candidate datasets. Its manifest must agree with the actual candidate files and must not expose candidate-internal ECU/signal counts as production records.
 

@@ -19,7 +19,7 @@ data class OutlanderPhevEvidenceSample(
     val isolationResistanceKOhm: Int? = null,
     val internalResistanceMaxMOhm: Double? = null,
     val internalResistanceMinMOhm: Double? = null,
-    val verification: OutlanderMeasurementVerification = OutlanderMeasurementVerification.UNVERIFIED,
+    val verification: VerificationState = VerificationState.UNVERIFIED,
 )
 
 class OutlanderPhevEvidenceSession(
@@ -69,8 +69,8 @@ class OutlanderPhevEvidenceSession(
             for (i in 0 until array.length()) {
                 val o = array.getJSONObject(i)
                 val verification = runCatching {
-                    OutlanderMeasurementVerification.valueOf(o.optString("verification", "UNVERIFIED"))
-                }.getOrDefault(OutlanderMeasurementVerification.UNVERIFIED)
+                    VerificationState.valueOf(o.optString("verification", "UNVERIFIED"))
+                }.getOrDefault(VerificationState.UNVERIFIED)
                 session.append(
                     OutlanderPhevEvidenceSample(
                         timestampEpochMs = o.getLong("timestampEpochMs"),

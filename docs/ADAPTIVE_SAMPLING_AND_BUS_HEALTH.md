@@ -4,8 +4,7 @@ Návrhový dokument pro dvě propojené oblasti: (A) adaptivní vzorkovací
 algoritmus pro AUTO TEST / PRE-PURCHASE scénáře, včetně zobrazení aktuální
 hodnoty samplingu uživateli, a (B) zpracování CAN bus error frames.
 
-**Poznámka k ověření:** Designový návrh navazující na `AI_CONTEXT.md` /
-`ROADMAP.md` / `FEATURE_PROPOSALS.md`. Před implementací ověř proti
+**Poznámka k ověření:** Designový návrh navazující na `AI_CONTEXT.md` a hlavní plán `docs/TODAY_MASTER_PLAN_2026-09-02.md` (sekce 4.1 a 46.3). Před implementací ověř proti
 `Elm327Session`, `ConnectionViewModel` a simulátoru.
 
 > **Status: design proposal, ne implementace.** Nic z tohoto dokumentu
@@ -29,9 +28,7 @@ Vozidlo (ECU) ←→ CAN sběrnice (500 kbit/s HS-CAN, sdílená)
 - **ELM327 (TCP :3333)** — request/response, sériové dotazy. Appka rozhoduje,
   na co se ptá a jak často (`SamplingClass`).
 - **SLCAN/raw (TCP :23)** — raw CAN transport. Protokol může být obousměrný,
-  ale **AutoDiag v READ-first fázi ho používá výhradně pro příjem/logování**
-  (pasivní příjem provozu, který ECU vysílá). Rozlišení READ-only *použití*
-  vs. schopnost transportu je důležité pro budoucí oddělení READ/WRITE vrstev.
+  ale **pasivní capture větev AutoDiag používá výhradně pro příjem/logování**. Jakýkoli schválený CAN TX patří výhradně do samostatného Verified CAN Command Provider podle sekce 42.0 hlavního plánu.
 
 Reálný strop je **proměnlivý** (počet PID, ECU, Wi-Fi). `effectiveHz` měří
 skutečnost; ruční override (A7) potřebuje změřené meze — viz **A9**.
@@ -190,9 +187,9 @@ data class BusHealthSnapshot(
 ## Návaznost
 
 - `help_content_schema.md` — tooltips sampling + `action_sampling_calibration_test`
-- `FEATURE_PROPOSALS.md` B13 — Calibration Test
+- Hlavní plán, sekce 46.3 — Sampling Calibration Test
 - `CAPABILITY_DISCOVERY.md`, `AUTO_TEST_SPEC.md`, `DIAGNOSTIC_BUS_HEALTH.md`
-- `AI_HANDOFF.md` / ROADMAP Phase 2/7
+- Hlavní plán, sekce 35.0 a 46.3
 
 ## Implementační pořadí
 
@@ -205,4 +202,4 @@ data class BusHealthSnapshot(
 7. AUTO TEST + adaptive BURST
 8. Drive unit jen verified AVAILABLE
 
-*Design only. Žádné fake AVAILABLE. Žádný WRITE.*
+*Design only. Žádné fake AVAILABLE. Tento dokument nepřidává žádnou cestu k řízení vozidla; schválený CAN TX se řídí výhradně sekcí 42.0 hlavního plánu.*

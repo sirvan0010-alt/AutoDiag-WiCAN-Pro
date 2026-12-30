@@ -4,11 +4,15 @@ on:
   push:
     branches:
       - main
-      - 'feat/**'
-      - 'fix/**'
+    paths:
+      - 'android/**'
+      - '.github/workflows/codeql.yml'
   pull_request:
     branches:
       - main
+    paths:
+      - 'android/**'
+      - '.github/workflows/codeql.yml'
   schedule:
     - cron: '23 3 * * 1'
   workflow_dispatch:
@@ -17,10 +21,15 @@ permissions:
   contents: read
   security-events: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     name: CodeQL analyze (Kotlin/Java)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout

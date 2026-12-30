@@ -18,6 +18,7 @@ class OutlanderPhevEvidenceSessionTest {
                 isolationResistanceKOhm = 500,
                 internalResistanceMaxMOhm = 1.2,
                 internalResistanceMinMOhm = 0.8,
+                verification = VerificationState.PARTIALLY_VERIFIED,
             )
         )
 
@@ -30,6 +31,7 @@ class OutlanderPhevEvidenceSessionTest {
         assertEquals(500, sample.isolationResistanceKOhm)
         assertEquals(1.2, sample.internalResistanceMaxMOhm)
         assertEquals(0.8, sample.internalResistanceMinMOhm)
+        assertEquals(VerificationState.PARTIALLY_VERIFIED, sample.verification)
     }
 
     @Test
