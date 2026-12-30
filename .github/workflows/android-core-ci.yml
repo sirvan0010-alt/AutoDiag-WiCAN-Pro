@@ -141,6 +141,12 @@ jobs:
                 [[ -z "$file" ]] && continue
 
                 case "$file" in
+                  android/core/src/test/resources/can-fixtures/*)
+                    # Fixture/resource changes are exercised by the golden fixture test,
+                    # not by the entire Core suite.
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanGoldenFixtureTest"
+                    ;;
                   android/core/src/test/*)
                     core_tests=true
                     if [[ "$file" == *.kt && "$file" == android/core/src/test/java/* ]]; then

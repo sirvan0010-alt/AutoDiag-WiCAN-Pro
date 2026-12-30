@@ -1665,7 +1665,7 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.3 CAN Test Lab and golden fixtures
 
-**Implementation status:** expanded deterministic fixture corpus and regression tests implemented; exact-SHA full Core CI verification pending.
+**Implementation status:** expanded deterministic fixture corpus and regression tests implemented. CI diagnosis found that fixture-resource changes incorrectly selected the entire Core suite; the path selector is corrected to run `CanGoldenFixtureTest` for `can-fixtures` changes. Exact-SHA focused CI verification pending.
 
 - Store versioned, human-readable fixtures under `android/core/src/test/resources/can-fixtures/`; fixtures are test-only and never enter a live transport.
 - The SLCAN golden corpus covers standard and extended data frames, standard and extended remote frames, zero-length payloads, malformed/unsupported frame types, invalid identifiers/DLC and payload-length mismatches.
@@ -1675,6 +1675,7 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 - Every fixture corpus change must update its `README`/revision metadata and expected output in the same cohesive change. Do not use real-vehicle captures as golden truth unless their provenance, vehicle scope and consent are recorded.
 - Fixtures are passive evidence only: no replay-to-vehicle, CAN TX, inferred command or action trigger is permitted.
 - Implementation now also covers a counter byte beside an unknown checksum-like byte (without inventing a checksum decoder), sparse traffic with repeated long gaps, fragmented oversized-line recovery, and repeatable identical mining experiments. Existing sparse counter tests remain in place. The fixture corpus remains synthetic and offline-only. Full Core CI, Actionlint, the aggregate Android CI result and CodeQL must pass on the exact final code SHA before this point is closed.
+- CI failure diagnosis (run `52772960992`, exact SHA `2220d8cf`): the Kotlin compilation completed, but the test task was cancelled at the 60-minute job timeout. The workflow log showed `CORE_TEST_ALL=true` alongside the intended `CanGoldenFixtureTest` and `SlcanCodecTest` selection. Root cause: the generic `android/core/src/test/*` path rule treated fixture resources as a reason to run all Core tests. A more specific `android/core/src/test/resources/can-fixtures/*` rule now selects only `CanGoldenFixtureTest`; this narrows validation without suppressing tests. Re-run and inspect the exact-SHA results before closure.
 
 ### 43.4 Safety architecture gate
 
