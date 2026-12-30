@@ -27,7 +27,12 @@ class CanGoldenFixtureTest {
         assertTrue(rows.isNotEmpty())
         rows.forEach { row ->
             assertEquals(6, row.size, "Malformed fixture row: $row")
-            val (name, encoded, expectedKind, expectedId, expectedDlc, expectedPayload) = row
+            val name = row[0]
+            val encoded = row[1]
+            val expectedKind = row[2]
+            val expectedId = row[3]
+            val expectedDlc = row[4]
+            val expectedPayload = row[5]
             val input = encoded.replace("\\r", "\r")
             val decoded = SlcanCodec.decode(input)
             if (expectedKind == "INVALID") {
