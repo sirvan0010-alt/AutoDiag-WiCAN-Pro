@@ -3,6 +3,7 @@ package com.autodiag.core.can
 import com.autodiag.core.transport.ConnectionState
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,7 +23,7 @@ class SlcanCanFrameStream(
     private val _errors = MutableSharedFlow<SlcanParser.Event.Error>(extraBufferCapacity = 64)
     val errors: SharedFlow<SlcanParser.Event.Error> = _errors.asSharedFlow()
 
-    private val job: Job = scope.launch {
+    private val job: Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         var incomingJob: Job? = null
         try {
             transport.connectionSession.collect { session ->
@@ -33,7 +34,7 @@ class SlcanCanFrameStream(
                 decoder.reset()
 
                 if (session.state == ConnectionState.CONNECTED) {
-                    incomingJob = launch {
+                    incomingJob = launch(start = CoroutineStart.UNDISPATCHED) {
                         try {
                             transport.observeIncoming().collect { chunk ->
                                 val timestamp = System.nanoTime()

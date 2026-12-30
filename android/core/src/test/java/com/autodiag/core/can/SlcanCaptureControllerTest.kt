@@ -25,7 +25,7 @@ class SlcanCaptureControllerTest {
 
         controller.start(nowNanos = 1_000L)
         testScheduler.runCurrent()
-        incoming.emit("t1232A55\r".toByteArray())
+        incoming.emit("t12322A55\r".toByteArray())
         testScheduler.advanceUntilIdle()
 
         val session = controller.stop()

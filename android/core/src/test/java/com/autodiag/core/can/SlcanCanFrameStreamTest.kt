@@ -24,7 +24,8 @@ class SlcanCanFrameStreamTest {
         val collector = backgroundScope.launch { bridge.frames.collect { received += it } }
         val errorCollector = backgroundScope.launch { bridge.errors.collect { errors += it } }
         testScheduler.runCurrent()
-        incoming.emit("t1232A55\r".toByteArray())
+        assertEquals(1, incoming.subscriptionCount.value)
+        incoming.emit("t12322A55\r".toByteArray())
         testScheduler.advanceUntilIdle()
         assertEquals(1, received.size)
         assertEquals(0x123L, received.single().id)
