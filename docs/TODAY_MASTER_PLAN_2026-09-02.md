@@ -1477,3 +1477,54 @@ Procedure / report / automation
 The same pipeline must support ICE, hybrid, PHEV and EV vehicles.
 
 **Most important rule:** when the app does not know something, it must say that it does not know it. Verified data should be clearly stronger than inferred data, and exact vehicle scope should always beat generic assumptions.
+
+
+---
+
+# CAN Learning & Automation — priority addition (2026-12-30)
+
+**Priority:** P0 / highest active feature priority. This feature stream takes precedence over opening unrelated feature streams until its first complete vertical slice is tested and stable.
+
+**Specification:** `docs/CAN_LEARNING_AUTOMATION.md`.
+
+**Target:** WiCAN PRO + Tesla Model Y Performance 2023 profile, without assuming any undocumented Tesla CAN IDs or signal meanings.
+
+## Required workflow
+
+1. Start an explicitly passive SLCAN/CAN RX capture using the existing live stream and bounded capture recorder.
+2. Mark operator actions with monotonic timestamps (action started, action completed, optional notes).
+3. Build non-overlapping baseline, event and post-event windows.
+4. Reuse `CanMiningDiff`, `CanMiningFrameClassifier`, `CanMiningCounterFilter` and `CanMiningCandidateScorer` to identify event-correlated candidates.
+5. Repeat trials and run negative/control experiments before increasing confidence.
+6. Store event candidates with raw capture hash, experiment markers, vehicle/firmware/transport scope, algorithm version and exact evidence references.
+7. Export/import reusable event profiles without VIN, credentials, device secrets or precise location by default.
+8. Build data-driven automation rules with dry-run/replay, stale-data gates, debounce, cooldown and audit history.
+9. Add Android BLE proximity as a separate trigger provider; use RSSI hysteresis/dwell and secondary conditions because RSSI is not an exact distance measurement.
+10. Execute vehicle actions only through a separately verified, authenticated and authorized provider. Tesla unlock must not be inferred from or invoked by replaying observed CAN frames.
+
+## Implementation order
+
+- CL-001 passive capture lifecycle and capture-quality accounting.
+- CL-002 event markers and experiment windows.
+- CL-003 differential analysis integration and deterministic edge-case coverage.
+- CL-004 repeatability-aware event classification and explainable confidence.
+- CL-005 provenance-backed event library and portable profiles.
+- CL-006 automation builder and dry-run/audit controls.
+- CL-007 BLE proximity trigger.
+- CL-008 authenticated action-provider boundary for approved actions.
+- CL-009 physical WiCAN PRO and exact firmware/transport verification.
+- CL-010 Czech-first UI and end-to-end acceptance.
+
+## Safety invariants
+
+- Passive capture only; no implicit CAN TX or diagnostic request.
+- Never replay captured frames to a live vehicle.
+- A correlated frame is a hypothesis, not a command or proof of causation.
+- No immobilizer/key-pairing/security-gateway bypass or authentication circumvention.
+- Unverified raw IDs/payloads cannot trigger executable vehicle actions.
+- WRITE/COMMAND remains isolated, default-off, explicitly confirmed and separately safety-reviewed.
+- Simulator/replay tests precede any physical vehicle validation; no real-vehicle write is the first test.
+
+## Current implementation note
+
+The existing bounded `CanCapture`, `SlcanCanFrameStream` and `SlcanCaptureController` are the capture foundation. The existing `autodiag-can-capture-v1` artifact remains canonical. The first implementation slice adds experiment marker/window models and pause/resume/annotation support to the existing controller. It is not complete until Android core tests, app debug build and exact-SHA CI succeed, followed by physical WiCAN RX validation.
