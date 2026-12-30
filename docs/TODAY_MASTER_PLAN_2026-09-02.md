@@ -1785,3 +1785,12 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 4. ISO 9141-2 / SAE J1850 boundary: identify the actual low-level decoder implementation.
 5. Embedded Mitsubishi database: extract the SQLite/resource bytes and schema before using it.
 6. Consult 3 wire format: reconstruct exact frame/request construction before implementation.
+
+
+## CI follow-up — 2026-12-30
+
+- The first selective-CI run on `d3ea2c92d23e2a8f3ab639152975e863dd48cb2e` passed path detection, Android app debug build and CodeQL.
+- Simulator compilation exposed a real compile defect: `SimulatorTransport` did not implement the newly required `WiCanTransport.metrics` StateFlow.
+- Fix: implement simulator transport metrics using the same `TransportMetrics` contract as the core simulator; initialize/reset connection metrics and account for synthetic TX/RX bytes/chunks. This remains entirely in-process and cannot transmit to a vehicle.
+- Core unit test status from the initial run was not yet conclusively available in the retrieved job log; verify it on the next exact HEAD.
+- Do not mark CI optimization complete until the corrected run passes and the changed-path scenarios are verified.
