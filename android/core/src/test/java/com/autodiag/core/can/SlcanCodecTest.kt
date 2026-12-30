@@ -59,12 +59,17 @@ class SlcanCodecTest {
         assertEquals(0x123L, decoder.accept("t1231AA\\r").single().id)
     }
 
-    @Test fun reportsMalformedAndBoundsUnterminatedInput() {
+    @Test fun reportsMalformedAndRecoversAfterFragmentedBufferOverflow() {
         val decoder = SlcanCodec.StreamDecoder(maxLineLength = 10)
         assertTrue(decoder.acceptEvents("t1239\r").single() is SlcanParser.Event.Error)
-        assertTrue(decoder.acceptEvents("x".repeat(100)).isEmpty())
-        val error = decoder.acceptEvents("\r").single() as SlcanParser.Event.Error
-        assertTrue(error.reason.contains("maximum length"))
-        assertEquals(0x123L, decoder.accept("t1231AA\r").single().id)
+        assertTrue(decoder.acceptEvents("x".repeat(8)).isEmpty())
+        assertTrue(decoder.acceptEvents("x".repeat(40)).isEmpty())
+        val events = decoder.acceptEvents("\r" + "t1231AA\r")
+        assertEquals(2, events.size)
+        val overflow = events[0] as SlcanParser.Event.Error
+        assertTrue(overflow.reason.contains("maximum length"))
+        assertEquals(0x123L, (events[1] as SlcanParser.Event.Frame).frame.id)
+        // The decoder must be reusable after discarding an oversized line.
+        assertEquals(0x124L, decoder.accept("t1241BB\r").single().id)
     }
 }

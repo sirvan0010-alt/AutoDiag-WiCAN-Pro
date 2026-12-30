@@ -1,5 +1,9 @@
 package com.autodiag.core.can
 
+import com.autodiag.core.can.mining.CanFrameView
+import com.autodiag.core.can.mining.CanMiningCounterFilter
+import com.autodiag.core.can.mining.CanMiningFrameClassifier
+
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -124,11 +128,46 @@ class CanGoldenFixtureTest {
                     assertEquals(1, report.eventFrameCount)
                     assertFalse(report.candidates.any { it.canId == 0x999L })
                 }
+                "counter_checksum_noise" -> {
+                    val candidate = report.candidates.single()
+                    assertEquals(0x321L, candidate.canId)
+                    assertEquals(listOf(0, 7), candidate.changedBytePositions)
+                    assertEquals(listOf(0), candidate.likelyCounterBytePositions)
+                    val eventViews = scenarioRows.filter { it[1] == "EVENT" }.map { row ->
+                        val payload = row[4].chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+                        CanFrameView(row[2].toLong(), row[3].toLong(16), false, false, payload.size, payload)
+                    }
+                    val observations = CanMiningCounterFilter.analyze(eventViews).associateBy { it.byteIndex }
+                    assertEquals(CanMiningCounterFilter.BytePattern.COUNTER_NIBBLE_LO, observations.getValue(0).pattern)
+                    // A changing checksum-like byte is deliberately left as VARYING:
+                    // without a verified checksum definition, the miner must not label or discard it.
+                    assertEquals(CanMiningCounterFilter.BytePattern.VARYING, observations.getValue(7).pattern)
+                }
+                "sparse_dropped_traffic" -> {
+                    assertEquals(3, report.eventFrameCount)
+                    assertTrue(report.candidates.isEmpty())
+                    val eventViews = scenarioRows.filter { it[1] == "EVENT" }.map { row ->
+                        val payload = row[4].chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+                        CanFrameView(row[2].toLong(), row[3].toLong(16), false, false, payload.size, payload)
+                    }
+                    val stats = CanMiningFrameClassifier.classify(eventViews).values.single()
+                    assertEquals(2, stats.longGapCount)
+                    assertEquals(CanMiningFrameClassifier.FrameClass.MIXED, stats.frameClass)
+                }
+                "repeatable_candidate" -> {
+                    val second = CanMiningDiff.analyze(
+                        CanCaptureSession(0L, captureRecords),
+                        CanMiningWindow(0L, 50L),
+                        CanMiningWindow(100L, 150L)
+                    )
+                    assertEquals(report, second)
+                    assertEquals(listOf(0x555L), report.candidates.map { it.canId })
+                }
                 else -> error("Unknown golden mining scenario: $scenario")
             }
         }
         assertEquals(
-            setOf("event_only_identifier", "changed_payload_byte", "negative_control_identical_payload", "post_window_exclusion"),
+            setOf("event_only_identifier", "changed_payload_byte", "negative_control_identical_payload", "post_window_exclusion", "counter_checksum_noise", "sparse_dropped_traffic", "repeatable_candidate"),
             scenarios.keys
         )
     }

@@ -14,3 +14,6 @@ Scope: synthetic classic-CAN/SLCAN parser, capture compatibility and offline min
 All records are synthetic test vectors, not vehicle captures. They are checked into the test resources only and must never be routed to a live CAN transport. A candidate from `CanMiningDiff` is an observation for review, not a decoded signal, proof of causation or an executable command. This fixture corpus contains no CAN transmit instructions.
 
 When changing fixture semantics, increment the corpus revision and update the matching expected assertions in the same change.
+
+- Additional v1 scenarios cover a rolling-counter byte beside an unknown checksum-like byte, sparse traffic with repeated long gaps, and repeatability of identical experiments. Counter classification is explicitly heuristic; unknown checksum bytes remain unclassified rather than being discarded.
+- SLCAN stream regression coverage sends an oversized line across multiple chunks, verifies one overflow diagnostic, and verifies that the next valid frame is decoded normally.

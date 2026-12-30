@@ -11,3 +11,26 @@ negative_control_identical_payload|EVENT|110|123|00
 post_window_exclusion|BASELINE|10|100|01
 post_window_exclusion|EVENT|110|100|01
 post_window_exclusion|POST|210|999|FF
+# Counter and checksum-like bytes: only the rolling nibble is heuristically tagged.
+counter_checksum_noise|BASELINE|10|321|A000000000000000
+counter_checksum_noise|BASELINE|20|321|A000000000000000
+counter_checksum_noise|BASELINE|30|321|A000000000000000
+counter_checksum_noise|EVENT|110|321|A10000000000005A
+counter_checksum_noise|EVENT|120|321|A2000000000000C3
+counter_checksum_noise|EVENT|130|321|A300000000000017
+counter_checksum_noise|EVENT|140|321|A4000000000000E8
+counter_checksum_noise|EVENT|150|321|A500000000000042
+# Sparse capture with repeated long gaps; classification must remain mixed.
+sparse_dropped_traffic|BASELINE|10|456|00
+sparse_dropped_traffic|BASELINE|20|456|00
+sparse_dropped_traffic|EVENT|100|456|00
+sparse_dropped_traffic|EVENT|110|456|00
+sparse_dropped_traffic|EVENT|120|456|00
+sparse_dropped_traffic|EVENT|210|456|00
+sparse_dropped_traffic|EVENT|220|456|00
+sparse_dropped_traffic|EVENT|230|456|00
+sparse_dropped_traffic|EVENT|320|456|00
+# Repeated identical baseline/event experiment for deterministic results.
+repeatable_candidate|BASELINE|10|555|00
+repeatable_candidate|BASELINE|20|555|00
+repeatable_candidate|EVENT|110|555|01

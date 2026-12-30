@@ -1645,7 +1645,7 @@ The target example is a rear-button double press followed by a configurable 5/10
 
 ### 43.2 CAN Protocol Audit
 
-**Implementation status:** reconnect-boundary fix and regression coverage implemented; exact-SHA Android Core CI and CodeQL verification pending.
+**Implementation status:** VERIFIED on exact SHA `ddd83066cec72f99455b0ff87187765dd8621ce7` (Android Core CI run `52770512937`; CodeQL run `52770512933`).
 
 - Enforce standard 11-bit and extended 29-bit identifier ranges, classic-CAN DLC 0..8, exact payload length and strict hex parsing.
 - Preserve remote-frame DLC separately from payload bytes; carry it through SLCAN decode/encode, capture-v1 JSON and CSV evidence. Older v1 JSON remote captures without the new optional field remain readable with DLC 0 because the original requested length cannot be reconstructed.
@@ -1665,7 +1665,7 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.3 CAN Test Lab and golden fixtures
 
-**Implementation status:** deterministic protocol fixture corpus and golden regression tests added; exact-SHA CI verification pending.
+**Implementation status:** expanded deterministic fixture corpus and regression tests implemented; exact-SHA full Core CI verification pending.
 
 - Store versioned, human-readable fixtures under `android/core/src/test/resources/can-fixtures/`; fixtures are test-only and never enter a live transport.
 - The SLCAN golden corpus covers standard and extended data frames, standard and extended remote frames, zero-length payloads, malformed/unsupported frame types, invalid identifiers/DLC and payload-length mismatches.
@@ -1674,7 +1674,7 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 - The fixture test also checks deterministic CSV export and offline mining outcomes for event-only identifiers, changed payload bytes, an identical-payload negative control and post-window exclusion. Existing focused tests remain responsible for timestamp ordering, reconnect reset, fragmentation, CRLF and oversized-line behavior.
 - Every fixture corpus change must update its `README`/revision metadata and expected output in the same cohesive change. Do not use real-vehicle captures as golden truth unless their provenance, vehicle scope and consent are recorded.
 - Fixtures are passive evidence only: no replay-to-vehicle, CAN TX, inferred command or action trigger is permitted.
-- Implementation covers the initial protocol/capture fixture set and core mining-diff golden cases; exact-SHA Android Core CI and CodeQL remain the verification gate. Counter/checksum noise, sparse/dropped traffic, buffer overflow and broader repeatability cases remain identified extensions and must be covered before this point is marked fully closed.
+- Implementation now also covers a counter byte beside an unknown checksum-like byte (without inventing a checksum decoder), sparse traffic with repeated long gaps, fragmented oversized-line recovery, and repeatable identical mining experiments. Existing sparse counter tests remain in place. The fixture corpus remains synthetic and offline-only. Full Core CI, Actionlint, the aggregate Android CI result and CodeQL must pass on the exact final code SHA before this point is closed.
 
 ### 43.4 Safety architecture gate
 
