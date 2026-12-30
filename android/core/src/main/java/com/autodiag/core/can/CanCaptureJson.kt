@@ -16,14 +16,14 @@ object CanCaptureJson {
         val records = JSONArray()
         session.records.forEach { record ->
             val frame = record.frame
-            records.put(
-                JSONObject()
-                    .put("timestampNanos", record.timestampNanos)
-                    .put("canId", frame.id)
-                    .put("extended", frame.isExtended)
-                    .put("remote", frame.isRemote)
-                    .put("data", frame.data.joinToString("") { "%02X".format(it.toInt() and 0xFF) })
-            )
+            val item = JSONObject()
+                .put("timestampNanos", record.timestampNanos)
+                .put("canId", frame.id)
+                .put("extended", frame.isExtended)
+                .put("remote", frame.isRemote)
+                .put("data", frame.data.joinToString("") { "%02X".format(it.toInt() and 0xFF) })
+            frame.remoteDlc?.let { item.put("remoteDlc", it) }
+            records.put(item)
         }
         return root.put("records", records).toString()
     }
@@ -40,25 +40,21 @@ object CanCaptureJson {
                 val data = ByteArray(hex.length / 2) { offset ->
                     hex.substring(offset * 2, offset * 2 + 2).toInt(16).toByte()
                 }
-                add(
-                    CanCaptureRecord(
+                val remote = item.optBoolean("remote", false)
+                add(CanCaptureRecord(
+                    timestampNanos = item.getLong("timestampNanos"),
+                    frame = CanFrame(
+                        id = item.getLong("canId"),
+                        data = data,
                         timestampNanos = item.getLong("timestampNanos"),
-                        frame = CanFrame(
-                            id = item.getLong("canId"),
-                            data = data,
-                            timestampNanos = item.getLong("timestampNanos"),
-                            isExtended = item.optBoolean("extended", false),
-                            isRemote = item.optBoolean("remote", false)
-                        )
+                        isExtended = item.optBoolean("extended", false),
+                        isRemote = remote,
+                        remoteDlc = if (remote) item.optInt("remoteDlc", 0) else null
                     )
-                )
+                ))
             }
         }
         require(root.optInt("frameCount", records.size) == records.size) { "Capture frame count mismatch" }
-        return CanCaptureSession(
-            startedAtNanos = root.getLong("startedAtNanos"),
-            records = records,
-            droppedRecords = root.optLong("droppedRecords", 0L)
-        )
+        return CanCaptureSession(root.getLong("startedAtNanos"), records, root.optLong("droppedRecords", 0L))
     }
 }

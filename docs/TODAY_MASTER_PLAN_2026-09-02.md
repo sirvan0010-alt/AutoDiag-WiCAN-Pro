@@ -1636,7 +1636,17 @@ The target example is a rear-button double press followed by a configurable 5/10
 
 ### 43.2 CAN Protocol Audit
 
-Automated protocol checks must cover SLCAN fragmentation, CR/LF boundaries, malformed/partial frames, standard and extended identifiers, RTR/error flags where supported, DLC/payload validation, timestamp monotonicity, ordering ties, reconnect boundaries and capture-v1 compatibility. Check that parser errors are visible and never silently become valid frames.
+**Implementation status:** core SLCAN validation and regression coverage implemented; CI verification pending.
+
+- Enforce standard 11-bit and extended 29-bit identifier ranges, classic-CAN DLC 0..8, exact payload length and strict hex parsing.
+- Preserve remote-frame DLC separately from payload bytes; carry it through SLCAN decode/encode, capture-v1 JSON and CSV evidence. Older v1 JSON remote captures without the new optional field remain readable with DLC 0 because the original requested length cannot be reconstructed.
+- Bound unterminated SLCAN input; oversized lines are discarded through the next CR and reported as parser diagnostics.
+- Preserve arbitrary TCP chunk boundaries and CRLF handling. The active transport bridge exposes malformed/oversized input through a separate error flow; invalid input never becomes a CAN frame.
+- Regression tests cover standard/extended/remote frames, invalid identifiers/DLC/payload, remote-DLC round trips, split chunks, CRLF, overlong input and visible parser errors.
+- Timestamp behavior is deterministic: frames in one transport chunk retain input order and may share that chunk's monotonic timestamp; later chunks receive later monotonic timestamps. Decoder reset clears partial bytes at a reconnect/stop boundary. Regression tests cover timestamp non-decrease, stable frame order and reset recovery.
+- Implementation is complete; exact-SHA Android Core CI and CodeQL remain the final verification gate.
+
+Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boundaries, malformed/partial frames, standard and extended identifiers, RTR/error flags where supported, DLC/payload validation, timestamp monotonicity, ordering ties, reconnect boundaries and capture-v1 compatibility. Check that parser errors are visible and never silently become valid frames.
 
 ### 43.3 CAN Test Lab and golden fixtures
 

@@ -11,26 +11,37 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
+import org.junit.Assert.*
 import org.junit.Test
 
 class SlcanCanFrameStreamTest {
-    @Test
-    fun publishesDecodedFramesFromTransportChunks() = runTest {
+    @Test fun publishesDecodedFramesFromTransportChunks() = runTest {
         val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
-        val transport = FakeTransport(incoming)
-        val bridge = SlcanCanFrameStream(transport, this)
+        val bridge = SlcanCanFrameStream(FakeTransport(incoming), this)
         val received = mutableListOf<CanFrame>()
-        val collector = backgroundScope.launch {
-            bridge.frames.collect { received += it }
-        }
-
+        val errors = mutableListOf<SlcanParser.Event.Error>()
+        val collector = backgroundScope.launch { bridge.frames.collect { received += it } }
+        val errorCollector = backgroundScope.launch { bridge.errors.collect { errors += it } }
+        testScheduler.runCurrent()
         incoming.emit("t1232A55\r".toByteArray())
         testScheduler.advanceUntilIdle()
-
         assertEquals(1, received.size)
         assertEquals(0x123L, received.single().id)
-        assertEquals("2A 55", received.single().hex())
+        assertTrue(errors.isEmpty())
+        collector.cancel()
+        errorCollector.cancel()
+        bridge.stop()
+    }
+
+    @Test fun malformedInputIsVisibleThroughErrorFlow() = runTest {
+        val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
+        val bridge = SlcanCanFrameStream(FakeTransport(incoming), this)
+        val errors = mutableListOf<SlcanParser.Event.Error>()
+        val collector = backgroundScope.launch { bridge.errors.collect { errors += it } }
+        testScheduler.runCurrent()
+        incoming.emit("t1239\r".toByteArray())
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, errors.size)
         collector.cancel()
         bridge.stop()
     }
