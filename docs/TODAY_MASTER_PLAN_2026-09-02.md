@@ -1794,3 +1794,14 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - Fix: implement simulator transport metrics using the same `TransportMetrics` contract as the core simulator; initialize/reset connection metrics and account for synthetic TX/RX bytes/chunks. This remains entirely in-process and cannot transmit to a vehicle.
 - Core unit test status from the initial run was not yet conclusively available in the retrieved job log; verify it on the next exact HEAD.
 - Do not mark CI optimization complete until the corrected run passes and the changed-path scenarios are verified.
+
+
+## CI follow-up — 2026-12-30 (selective CI correction)
+
+- Exact tested base before this correction: `4133db13127eae08f94e88f437d962261b8e3e4c`.
+- On that SHA, path detection succeeded, Android app debug build succeeded and CodeQL succeeded. Simulator compilation failed because `SimulatorTransport` called the Core module's `internal` `ReadOnlyDiagnosticRequest.toWireBytes()` method. Core unit tests were still running when inspected; they are not recorded as passed.
+- Corrective change: Simulator now calculates the byte count from the already validated ASCII command plus the ELM carriage return. This preserves exact TX-byte metrics without widening the Core serialization API or creating any live transport path.
+- Corrective change: changes under `android/core/src/main/**` now select Core unit tests, Android app build **and Simulator compilation**, because Simulator consumes Core public APIs.
+- The previous run changed workflow files, so it correctly selected all three validation areas. This confirms conservative handling of workflow changes, not yet the independent path cases.
+- The workflow retains an always-run `ci-result` aggregator; skipped jobs are accepted only when the detector intentionally did not select them. Unknown Android/build/workflow paths remain conservative.
+- Final completion gate: the corrected exact HEAD must pass Core unit tests, app build, Simulator compile, aggregate Android CI and CodeQL. Then validate docs-only, Core test-only, Core production-source, app-only and Simulator-only selection behavior from the workflow's path map or dedicated test runs. Keep PR #22 in Draft until exact-HEAD checks pass.

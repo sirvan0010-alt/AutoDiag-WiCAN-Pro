@@ -36,14 +36,16 @@ class SimulatorTransport : WiCanTransport {
         if (_state != ConnectionState.CONNECTED) {
             return Result.failure(IllegalStateException("Simulator není připojen."))
         }
-        val bytes = request.toWireBytes()
+        // The request is already validated and ASCII-only; count its wire representation
+        // without exposing the core module's internal serialization helper.
+        val requestByteCount = request.command.toByteArray(Charsets.US_ASCII).size + 1
         val response = "OK\r>".toByteArray()
         incoming.tryEmit(response)
         val now = System.currentTimeMillis()
         _metrics.update {
             it.copy(
                 txChunks = it.txChunks + 1,
-                txBytes = it.txBytes + bytes.size,
+                txBytes = it.txBytes + requestByteCount,
                 rxChunks = it.rxChunks + 1,
                 rxBytes = it.rxBytes + response.size,
                 lastTxAtMs = now,

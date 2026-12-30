@@ -92,6 +92,7 @@ jobs:
                   android/core/src/main/*)
                     core_tests=true
                     app_build=true
+                    simulator_check=true
                     ;;
                   android/simulator/src/test/*)
                     simulator_check=true
