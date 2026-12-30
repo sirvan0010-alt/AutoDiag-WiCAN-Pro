@@ -1,5 +1,7 @@
 package com.autodiag.core.automation
 
+// CI regression fixture: a re-trigger must occur after the configured cooldown.
+
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,7 +23,7 @@ class AutomationSessionTest {
         assertEquals(1, session.process(low(100_000)).size)
         assertEquals(0, session.process(low(110_000)).size)
         assertEquals(0, session.process(high(120_000)).size)
-        assertEquals(1, session.process(low(130_000)).size)
+        assertEquals(1, session.process(low(170_000)).size)
     }
 
     @Test

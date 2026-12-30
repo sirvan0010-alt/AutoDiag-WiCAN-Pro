@@ -1,17 +1,25 @@
 package com.autodiag.core
 
+// CI regression fixture: each ECU fixture carries a complete 17-byte VIN.
+
 import com.autodiag.core.capability.VinResponseParser
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class VinAuditTest {
+    private fun ecuResponse(address: String, vin: String): String {
+        val payload = vin.toByteArray(Charsets.US_ASCII)
+            .joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+        return "$address 49 02 01 $payload"
+    }
+
     @Test
     fun parsesVinPerEcuAndFindsMismatch() {
-        val body = """
-            7E8 49 02 01 57 56 57 5A 5A 5A 5A 5A 5A 5A 5A 5A 5A 5A
-            7EA 49 02 01 57 56 57 41 41 41 41 41 41 41 41 41 41 41
-        """.trimIndent()
+        val body = listOf(
+            ecuResponse("7E8", "WVWZZZ1JZXW000001"),
+            ecuResponse("7EA", "WVWZZZ1JZXW000002")
+        ).joinToString("\n")
 
         val records = VinResponseParser.parse(body)
 

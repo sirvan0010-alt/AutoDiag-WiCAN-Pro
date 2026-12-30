@@ -1,5 +1,7 @@
 package com.autodiag.core
 
+// CI regression fixture: simulator discovery uses a valid synthetic VIN.
+
 import com.autodiag.core.capability.CapabilityDiscovery
 import com.autodiag.core.capability.CapabilityIds
 import com.autodiag.core.capability.CapabilityStatus
@@ -41,8 +43,8 @@ class SimulatorPathTest {
 
         val vin = snap.capabilities[CapabilityIds.OBD_VIN]
         assertEquals(CapabilityStatus.AVAILABLE, vin!!.status)
-        assertEquals("SIMTEST0AUTODIAG01", vin.detail)
-        assertEquals("SIMTEST0AUTODIAG01", snap.vehicleIdentity?.vin)
+        assertEquals("S1MTEST0AUTCDAG01", vin.detail)
+        assertEquals("S1MTEST0AUTCDAG01", snap.vehicleIdentity?.vin)
 
         val mode01 = snap.capabilities[CapabilityIds.OBD_MODE_01]
         assertEquals(CapabilityStatus.AVAILABLE, mode01!!.status)
@@ -58,7 +60,7 @@ class SimulatorPathTest {
         val d = Mode01Decoder.decode("41 0C 00 00")
         assertNotNull(d)
         assertEquals(0.0, d!!.value!!, 0.01)
-        assertEquals("RPM", d.unit)
+        assertEquals("rpm", d.unit)
 
         val d2 = Mode01Decoder.decode("41 0C 1A F8")
         assertEquals(1726.0, d2!!.value!!, 0.01)

@@ -1805,3 +1805,21 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - The previous run changed workflow files, so it correctly selected all three validation areas. This confirms conservative handling of workflow changes, not yet the independent path cases.
 - The workflow retains an always-run `ci-result` aggregator; skipped jobs are accepted only when the detector intentionally did not select them. Unknown Android/build/workflow paths remain conservative.
 - Final completion gate: the corrected exact HEAD must pass Core unit tests, app build, Simulator compile, aggregate Android CI and CodeQL. Then validate docs-only, Core test-only, Core production-source, app-only and Simulator-only selection behavior from the workflow's path map or dedicated test runs. Keep PR #22 in Draft until exact-HEAD checks pass.
+
+
+## CI follow-up — 2026-12-30 (workflow-aware selection and regression coverage)
+
+- The previous exact-HEAD run exposed that `.github/workflows/**` was grouped with Android build inputs. A workflow-only change therefore launched the entire Core unit-test suite even though no Core production code had changed.
+- That full-suite job reached its 25-minute timeout. Its available log showed failing assertions in DTC decoding, oscilloscope event correlation, simulator discovery/RPM, VIN audit, automation cooldown and CAN capture JSON. The run did not provide a complete green/failed suite result; it was cancelled by the timeout and must not be reported as passed.
+- CI selection is now split by responsibility: workflow-only changes run Actionlint; changed Core test files run only their corresponding test classes; Core production changes run the complete Core suite; two narrow production files with dedicated regression coverage select their corresponding test classes; app-only and simulator-only changes retain their own build/test paths. Unknown Android/build paths remain conservative.
+- Core test reports are uploaded even on failure, so future failures retain actionable XML and HTML evidence.
+- Regression corrections included in this change: the U1123 fixture now uses the correct first DTC byte; the oscilloscope capture range includes its in-capture event; Mode 01 RPM unit assertion matches the registry's canonical `rpm`; the simulator uses a valid 17-character synthetic VIN; the VIN audit fixture provides the complete 17-byte VIN for each ECU; the automation edge/cooldown test waits beyond its configured 60-second cooldown; CAN JSON now preserves the frame timestamp independently from the capture-record timestamp and preserves a null timestamp for remote frames while remaining backward-compatible with older v1 artifacts.
+- **Verification pending:** the targeted Core tests, app build, simulator compile and workflow lint must pass on the exact commit before 43.1 can be closed. The full 98-file Core suite was not established as green by the timed-out run.
+
+
+## CI follow-up — 2026-12-30 (workflow lint and PR delta selection)
+
+- Actionlint exposed a pre-existing YAML syntax defect in `.github/workflows/feature-architect.yml`: an unindented JavaScript template-literal body escaped the `github-script` block scalar. Replaced the multiline template literal with a JavaScript string array joined by newlines, and moved the optional focus input into an environment variable to avoid interpolating event data into JavaScript source.
+- PR path detection now distinguishes initial/reopened PR validation from subsequent synchronize events. Initial/reopened PRs compare base-to-head; synchronize events compare the event's previous head SHA (or the current head's first parent when that value is unavailable) to the new head. This avoids re-running the entire historical PR diff after every small update.
+- The synchronize delta is deliberately conservative when no valid prior SHA is available; it falls back to the full validation path rather than silently skipping checks.
+- **Verification pending:** Actionlint must parse every workflow, the selected regression test classes must pass, and the Android app/simulator build jobs must finish on the current PR head.

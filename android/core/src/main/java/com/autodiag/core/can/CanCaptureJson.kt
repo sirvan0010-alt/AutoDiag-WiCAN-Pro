@@ -1,5 +1,7 @@
 package com.autodiag.core.can
 
+// Dedicated regression coverage is maintained in CanCaptureJsonTest.
+
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,6 +20,7 @@ object CanCaptureJson {
             val frame = record.frame
             val item = JSONObject()
                 .put("timestampNanos", record.timestampNanos)
+                .put("frameTimestampNanos", frame.timestampNanos ?: JSONObject.NULL)
                 .put("canId", frame.id)
                 .put("extended", frame.isExtended)
                 .put("remote", frame.isRemote)
@@ -41,12 +44,17 @@ object CanCaptureJson {
                     hex.substring(offset * 2, offset * 2 + 2).toInt(16).toByte()
                 }
                 val remote = item.optBoolean("remote", false)
+                val frameTimestamp = when {
+                    !item.has("frameTimestampNanos") -> item.getLong("timestampNanos")
+                    item.isNull("frameTimestampNanos") -> null
+                    else -> item.getLong("frameTimestampNanos")
+                }
                 add(CanCaptureRecord(
                     timestampNanos = item.getLong("timestampNanos"),
                     frame = CanFrame(
                         id = item.getLong("canId"),
                         data = data,
-                        timestampNanos = item.getLong("timestampNanos"),
+                        timestampNanos = frameTimestamp,
                         isExtended = item.optBoolean("extended", false),
                         isRemote = remote,
                         remoteDlc = if (remote) item.optInt("remoteDlc", 0) else null

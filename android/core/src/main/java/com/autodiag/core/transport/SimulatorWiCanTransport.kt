@@ -1,5 +1,7 @@
 package com.autodiag.core.transport
 
+// Dedicated simulator discovery regression coverage is maintained in SimulatorPathTest.
+
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +62,7 @@ class SimulatorWiCanTransport : WiCanTransport {
         cmd == "ATRV" -> "12.6V"
         cmd == "ATDP" -> "AUTO, ISO 15765-4 (CAN 11/500)"
         cmd == "ATDPN" -> "A6"
-        cmd == "0902" -> "49 02 01 SIMTEST0AUTODIAG01"
+        cmd == "0902" -> "49 02 01 S1MTEST0AUTCDAG01"
         cmd == "03" -> "43 00"
         cmd == "010C" -> "41 0C 00 00"
         cmd.startsWith("AT") -> "OK"

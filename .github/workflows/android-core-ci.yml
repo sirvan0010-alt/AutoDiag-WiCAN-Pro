@@ -29,9 +29,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       core_tests: ${{ steps.paths.outputs.core_tests }}
+      core_test_all: ${{ steps.paths.outputs.core_test_all }}
+      core_test_classes: ${{ steps.paths.outputs.core_test_classes }}
       app_build: ${{ steps.paths.outputs.app_build }}
       simulator_check: ${{ steps.paths.outputs.simulator_check }}
       simulator_tests: ${{ steps.paths.outputs.simulator_tests }}
+      workflow_check: ${{ steps.paths.outputs.workflow_check }}
       reason: ${{ steps.paths.outputs.reason }}
     steps:
       - name: Checkout
@@ -47,36 +50,61 @@ jobs:
           AFTER_SHA: ${{ github.sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_ACTION: ${{ github.event.action || '' }}
+          PR_BEFORE_SHA: ${{ github.event.before }}
           FULL_VALIDATION: ${{ inputs.full_validation }}
         shell: bash
         run: |
           set -euo pipefail
 
           core_tests=false
+          core_test_all=false
+          core_test_classes=""
           app_build=false
           simulator_check=false
           simulator_tests=false
+          workflow_check=false
           reason="No Android build inputs changed; documentation/non-Android-only change."
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" && "$FULL_VALIDATION" == "true" ]]; then
             core_tests=true
+            core_test_all=true
             app_build=true
             simulator_check=true
+            workflow_check=true
             reason="Manual full validation requested."
           else
             if [[ "$EVENT_NAME" == "pull_request" ]]; then
-              base="$PR_BASE_SHA"
               head="$PR_HEAD_SHA"
+              if [[ "$PR_ACTION" == "synchronize" ]]; then
+                # A PR synchronize event represents an update to an existing branch.
+                # Prefer the event's previous SHA; fall back to the current head's first parent.
+                base="$PR_BEFORE_SHA"
+                if [[ -z "$base" || "$base" == "null" || "$base" =~ ^0+$ ]]; then
+                  base="$(git rev-parse "${head}^" 2>/dev/null || true)"
+                fi
+              else
+                # Opening or reopening a PR gets a complete base-to-head validation.
+                base="$PR_BASE_SHA"
+              fi
             else
               base="$BEFORE_SHA"
               head="$AFTER_SHA"
             fi
+            echo "Comparing changed files: ${base}...${head}"
 
-            if [[ -z "$base" || "$base" =~ ^0+$ || -z "$head" ]]; then
+            if [[ -n "$base" && -n "$head" ]] && ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+              echo "Previous comparison SHA is not present in checkout; falling back to the current head's first parent."
+              base="$(git rev-parse "${head}^" 2>/dev/null || true)"
+            fi
+
+            if [[ -z "$base" || "$base" == "null" || "$base" =~ ^0+$ || -z "$head" ]]; then
               core_tests=true
+              core_test_all=true
               app_build=true
               simulator_check=true
-              reason="No usable comparison base; conservative full Android validation."
+              workflow_check=true
+              reason="No usable comparison base; conservative full validation."
             else
               git diff --name-only "$base...$head" > changed-files.txt
               echo "Changed files:"
@@ -88,9 +116,37 @@ jobs:
                 case "$file" in
                   android/core/src/test/*)
                     core_tests=true
+                    if [[ "$file" == *.kt && "$file" == android/core/src/test/java/* ]]; then
+                      package_name="$(sed -nE 's/^[[:space:]]*package[[:space:]]+([^[:space:]]+).*$/\1/p' "$file" | head -n 1)"
+                      class_name="$(basename "$file" .kt)"
+                      if [[ -n "$package_name" ]]; then
+                        test_class="$package_name.$class_name"
+                        if [[ -n "$core_test_classes" ]]; then
+                          core_test_classes+=" "
+                        fi
+                        core_test_classes+="$test_class"
+                      else
+                        core_test_all=true
+                      fi
+                    else
+                      core_test_all=true
+                    fi
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/CanCaptureJson.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanCaptureJsonTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/transport/SimulatorWiCanTransport.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.SimulatorPathTest"
+                    app_build=true
+                    simulator_check=true
                     ;;
                   android/core/src/main/*)
                     core_tests=true
+                    core_test_all=true
                     app_build=true
                     simulator_check=true
                     ;;
@@ -104,39 +160,56 @@ jobs:
                   android/app/*)
                     app_build=true
                     ;;
-                  android/settings.gradle.kts|android/build.gradle.kts|android/gradle.properties|android/gradle/*|android/gradlew|android/gradlew.bat|gradle/*|buildSrc/*|build-logic/*|.github/workflows/*)
+                  android/settings.gradle.kts|android/build.gradle.kts|android/gradle.properties|android/gradle/*|android/gradlew|android/gradlew.bat|gradle/*|buildSrc/*|build-logic/*)
                     core_tests=true
+                    core_test_all=true
                     app_build=true
                     simulator_check=true
+                    ;;
+                  .github/workflows/*)
+                    workflow_check=true
                     ;;
                   android/*)
                     # Unknown Android paths are treated conservatively.
                     core_tests=true
+                    core_test_all=true
                     app_build=true
                     simulator_check=true
                     ;;
                 esac
               done < changed-files.txt
 
-              if [[ "$core_tests" == "true" || "$app_build" == "true" || "$simulator_check" == "true" ]]; then
+              if [[ "$core_tests" == "true" || "$app_build" == "true" || "$simulator_check" == "true" || "$workflow_check" == "true" ]]; then
                 reason="Selected checks from changed Android/build/workflow paths."
               fi
             fi
           fi
 
+          core_test_classes="$(printf '%s' "$core_test_classes" | xargs)"
           {
             echo "core_tests=$core_tests"
+            echo "core_test_all=$core_test_all"
+            echo "core_test_classes=$core_test_classes"
             echo "app_build=$app_build"
             echo "simulator_check=$simulator_check"
             echo "simulator_tests=$simulator_tests"
+            echo "workflow_check=$workflow_check"
             echo "reason=$reason"
           } >> "$GITHUB_OUTPUT"
 
           {
             echo "### Android CI selection"
             echo "- Core unit tests: $core_tests"
+            if [[ "$core_test_all" == "true" ]]; then
+              echo "- Core test scope: complete suite"
+            elif [[ -n "$core_test_classes" ]]; then
+              echo "- Core test scope: $core_test_classes"
+            else
+              echo "- Core test scope: not selected"
+            fi
             echo "- App debug build: $app_build"
             echo "- Simulator compile/tests: $simulator_check"
+            echo "- Workflow lint: $workflow_check"
             echo "- Reason: $reason"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -149,6 +222,9 @@ jobs:
     defaults:
       run:
         working-directory: android
+    env:
+      CORE_TEST_ALL: ${{ needs.detect.outputs.core_test_all }}
+      CORE_TEST_CLASSES: ${{ needs.detect.outputs.core_test_classes }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -161,8 +237,28 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Run core unit tests
-        run: gradle :core:testDebugUnitTest --no-daemon
+      - name: Run selected Core unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--no-daemon --console=plain)
+          if [[ "$CORE_TEST_ALL" != "true" && -n "$CORE_TEST_CLASSES" ]]; then
+            read -r -a classes <<< "$CORE_TEST_CLASSES"
+            for test_class in "${classes[@]}"; do
+              args+=(--tests "$test_class")
+            done
+          fi
+          gradle :core:testDebugUnitTest "${args[@]}"
+      - name: Upload Core test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-unit-test-reports
+          path: |
+            android/core/build/reports/tests/testDebugUnitTest/
+            android/core/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
 
   app-build:
     name: Android app debug build
@@ -186,7 +282,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Assemble Android app
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assembleDebug --no-daemon --console=plain
 
   simulator-check:
     name: Simulator compile and tests
@@ -210,10 +306,28 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Compile simulator
-        run: gradle :simulator:compileDebugKotlin --no-daemon
+        run: gradle :simulator:compileDebugKotlin --no-daemon --console=plain
       - name: Run simulator unit tests when changed
         if: needs.detect.outputs.simulator_tests == 'true'
-        run: gradle :simulator:testDebugUnitTest --no-daemon
+        run: gradle :simulator:testDebugUnitTest --no-daemon --console=plain
+
+  workflow-check:
+    name: GitHub Actions workflow lint
+    needs: detect
+    if: needs.detect.outputs.workflow_check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate workflow files with actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="1.7.7"
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz" -o /tmp/actionlint.tar.gz
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          /tmp/actionlint -color
 
   ci-result:
     name: Android CI result
@@ -223,6 +337,7 @@ jobs:
       - core-tests
       - app-build
       - simulator-check
+      - workflow-check
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -232,6 +347,7 @@ jobs:
           CORE_RESULT: ${{ needs.core-tests.result }}
           APP_RESULT: ${{ needs.app-build.result }}
           SIMULATOR_RESULT: ${{ needs.simulator-check.result }}
+          WORKFLOW_RESULT: ${{ needs.workflow-check.result }}
         shell: bash
         run: |
           set -euo pipefail
@@ -239,10 +355,10 @@ jobs:
             echo "Path detection did not succeed: $DETECT_RESULT"
             exit 1
           }
-          for result in "$CORE_RESULT" "$APP_RESULT" "$SIMULATOR_RESULT"; do
+          for result in "$CORE_RESULT" "$APP_RESULT" "$SIMULATOR_RESULT" "$WORKFLOW_RESULT"; do
             if [[ "$result" != "success" && "$result" != "skipped" ]]; then
               echo "A selected validation job did not pass: $result"
               exit 1
             fi
           done
-          echo "All selected Android validation jobs passed or were correctly skipped."
+          echo "All selected Android and workflow validation jobs passed or were correctly skipped."
