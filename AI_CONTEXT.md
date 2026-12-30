@@ -26,6 +26,7 @@ Before architectural implementation, read:
 1. `README.md`
 2. `AI_HANDOFF.md`
 3. `ROADMAP.md`
+4. `docs/CAN_LEARNING_AUTOMATION.md` — P0 passive CAN learning, event markers, confidence, event library and safe automation.
 4. `docs/ARCHITECTURE_OVERVIEW.md`
 5. `docs/CAPABILITY_DISCOVERY.md`
 6. `docs/AUTOMATION_ENGINE.md`
