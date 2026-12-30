@@ -129,3 +129,21 @@ Next: confirm Android tests/build and CodeQL, then add capture provenance/hash m
 - Scorer explanations preserve component-level evidence. Its output is an ordering hint only; it does not set verification status or suppress evidence by itself.
 - Added basic configuration/input validation to avoid invalid byte positions or non-finite weights.
 - CI must run against the new HEAD before this change is considered verified.
+
+
+## CAN Learning & Automation extension — 2026-12-30
+
+The project-level priority and full product specification are maintained in `docs/CAN_LEARNING_AUTOMATION.md`; `ROADMAP.md`, `docs/IMPLEMENTATION_TASKS.md` and `docs/TODAY_MASTER_PLAN_2026-09-02.md` now point to it as P0/highest priority.
+
+### Implementation slice: experiment markers and capture lifecycle
+
+- Added `CanMiningExperiment` and `CanMiningEventMarker` over the existing `CanCaptureSession` / capture-v1 model.
+- Added action-start/action-complete/note markers using capture-relative monotonic nanoseconds.
+- Added baseline/event/post-event window construction with inclusive-boundary separation so the existing `CanMiningDiff` can consume baseline and event windows without overlap.
+- Extended `SlcanCaptureController` with pause/resume, marker recording, marker snapshots and experiment creation. It continues to record only frames received from the SLCAN RX stream.
+- Added unit tests for event-window boundaries, incomplete trials, invalid marker order, duplicate IDs, pause/resume and marker integration.
+- No CAN TX, live replay, vehicle command, proximity unlock or authentication bypass was added.
+
+### Verification state
+
+The latest implementation commit at the time of this update is `c052ab1281d9d5b8c09e37ed10ebb2961a54d5ef`. GitHub Actions run lookup and combined commit status returned no runs/status checks for that exact SHA. Therefore the new code is **not CI-verified**. Do not mark the slice complete or merge until Android core unit tests and app debug assembly pass on the exact current PR head. Physical WiCAN PRO RX validation remains a separate required gate.
