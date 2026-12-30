@@ -2,6 +2,23 @@
 
 Authoritative working backlog. Tasks are ordered by dependency, testability and safety.
 
+## P0 — CAN Learning & Automation (highest feature priority)
+
+Specification: `docs/CAN_LEARNING_AUTOMATION.md`. This is the next primary implementation stream. Extend the existing mining/capture pipeline; do not create a parallel engine or competing capture schema.
+
+- [ ] CL-001: passive WiCAN PRO capture lifecycle (start/pause/resume/stop), timestamps, bounded buffering, loss/overrun/transport-health accounting
+- [ ] CL-002: timestamped user event markers, baseline/event/post-event windows, repeatable experiment sessions
+- [ ] CL-003: integrate and complete `CanMiningDiff`, `CanFrameView`, `CanCaptureMiningAdapter`; compare IDs, payload bytes/bits, cadence and bursts
+- [ ] CL-004: PERIODIC/EVENT/MIXED plus event-candidate classification; repeatability, negative controls and explainable confidence
+- [ ] CL-005: provenance-backed event library, raw-capture hash, vehicle/firmware/transport scope, versioned export/import
+- [ ] CL-006: data-driven automation builder, replay/dry-run, audit, cooldown, debounce, stale-data and duplicate-trigger gates
+- [ ] CL-007: Android BLE proximity trigger with RSSI hysteresis, dwell time, lost-signal timeout and permission handling
+- [ ] CL-008: authenticated action-provider boundary; Tesla unlock only through verified/authorized provider, never raw CAN replay
+- [ ] CL-009: physical WiCAN PRO capture and exact firmware/transport compatibility verification
+- [ ] CL-010: Czech-first CAN Learning UI, capture quality, evidence inspection and safe activation flow
+
+**Acceptance gate:** deterministic unit + simulator/replay tests, capture import/export tests, Android build/lint, exact-commit CI success, evidence/provenance and safety review. No command may be executed from an unverified raw CAN candidate.
+
 ## P0 — foundation
 - [x] Android Kotlin/Jetpack Compose project with modular core
 - [ ] CI: debug build, unit tests, lint
