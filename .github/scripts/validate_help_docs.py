@@ -24,13 +24,28 @@ def require(condition: bool, message: str) -> None:
 
 def validate_markdown(path: Path) -> None:
     content = path.read_text(encoding="utf-8")
-    fences = re.findall(r"^\`\`\`[^\n]*$", content, flags=re.MULTILINE)
-    require(len(fences) % 2 == 0, f"{path.relative_to(ROOT)}: neuzavřený blok kódu")
-    for match in re.finditer(r"^\`\`\`json\s*\n(.*?)^\`\`\`\s*$", content, flags=re.MULTILINE | re.DOTALL):
-        try:
-            json.loads(match.group(1))
-        except json.JSONDecodeError as exc:
-            errors.append(f"{path.relative_to(ROOT)}: neplatný JSON příklad: {exc}")
+    marker = chr(96) * 3
+    in_fence = False
+    language = ""
+    code_lines: list[str] = []
+    fence_count = 0
+    for line in content.splitlines():
+        if line.startswith(marker):
+            fence_count += 1
+            if not in_fence:
+                language = line[len(marker):].strip().lower()
+                code_lines = []
+                in_fence = True
+            else:
+                if language == "json":
+                    try:
+                        json.loads("\\n".join(code_lines))
+                    except json.JSONDecodeError as exc:
+                        errors.append(f"{path.relative_to(ROOT)}: neplatný JSON příklad: {exc}")
+                in_fence = False
+                language = ""
+    require(fence_count % 2 == 0 and not in_fence,
+            f"{path.relative_to(ROOT)}: neuzavřený blok kódu")
 
     for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", content):
         target = target.strip().split()[0].strip("<>")
@@ -67,7 +82,7 @@ for token in (
     "`AVAILABLE`", "`PARTIAL`", "`UNAVAILABLE`", "`UNKNOWN`", "`ERROR`",
     "`UNVERIFIED`", "`PARTIALLY_VERIFIED`", "`VERIFIED`",
     "`READ_LOG_ANALYZE`", "`NOTIFY_ALERT`", "`WRITE_COMMAND`",
-    "VIN", "session", "ECU", "zdroj", "skóre", "pravděpodobnost",
+    "VIN", "session", "ECU", "zdroj", "skóre", "pravděpodobnost", "confidence",
 ):
     require(token in guide, f"nápověda nevysvětluje povinný termín {token}")
 

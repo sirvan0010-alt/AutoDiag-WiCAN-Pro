@@ -61,6 +61,8 @@ Příklad: pokud ECU odpoví „NO DATA“, může jít o nedostupný údaj. Pok
 
 **Důležité:** `AVAILABLE + UNVERIFIED` je možné. Znamená to, že nějaká odpověď existuje, ale její interpretace nebo použitelnost ještě není plně ověřena.
 
+**Míra jistoty (confidence)** není totéž co dostupnost nebo ověření. Aktivní datový model zatím nemá jedno univerzální číselné confidence pro všechny diagnostické oblasti. Pokud ji konkrétní report někdy zobrazí, musí uvést, z jakých dat, podmínek a rozsahu ji odvozuje. CAN mining skóre je pouze heuristické pořadí kandidátů – není to confidence ani pravděpodobnost správného dekódování.
+
 ## 4. Zdroj dat, měření a odhady
 
 U diagnostického údaje je nutné rozlišovat, odkud pochází:
