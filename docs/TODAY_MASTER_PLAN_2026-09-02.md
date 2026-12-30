@@ -1839,3 +1839,12 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - The VIN regression test now asserts the exact decoded VIN from each ECU, not merely that the two results differ. CI path mapping selects the VIN audit and simulator discovery tests for these two narrowly scoped Core files.
 - PR synchronize validation now compares against up to two commits before the previous head (falling back safely when history is unavailable), so a cancelled preceding run cannot silently leave the prior code changes untested.
 - **Verification pending:** targeted tests and all selected build/lint checks must pass on the latest exact PR SHA.
+
+
+## CI follow-up — 2026-12-30 (VIN audit parser and simulator protocol)
+
+- The targeted test report identified two remaining failures. The VIN audit parser's ECU-header detection required four contiguous hexadecimal characters, so correctly spaced byte responses such as `49 02 01 57 56 ...` were not separated into their individual ECU records. Header detection now accepts both spaced two-digit byte sequences and compact hexadecimal payloads.
+- The simulator's Mode 09 response was also a hybrid of hexadecimal service bytes and literal ASCII VIN text. It now emits the VIN as 17 proper hexadecimal ASCII bytes, matching the actual diagnostic response format.
+- The VIN audit regression asserts the exact decoded VIN from both ECU responses; simulator discovery uses the same realistic byte representation.
+- Test evidence from run `52754260718`: 17 targeted tests executed, 15 passed and 2 failed (simulator VIN format and multi-ECU header grouping). Those two causes have now been corrected. The run's simulator compilation and workflow lint passed; Android app build was still running when inspected.
+- **Verification pending:** rerun the two affected test classes and the dependent build/lint checks on the latest PR head.

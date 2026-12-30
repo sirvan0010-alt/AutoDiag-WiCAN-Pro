@@ -46,10 +46,16 @@ object VinResponseParser {
             if (line.equals("SEARCHING...", true) || line.equals("NO DATA", true)) return@forEach
 
             val match = headerRegex.matchEntire(line)
-            if (match != null && match.groupValues[2].contains(Regex("[0-9A-Fa-f]{4,}"))) {
+            val payload = match?.groupValues?.get(2)?.trim().orEmpty()
+            val payloadTokens = payload.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val spacedHexBytes = payloadTokens.size >= 3 && payloadTokens.all { token ->
+                token.length == 2 && token.all { it.digitToIntOrNull(16) != null }
+            }
+            val compactHexBytes = payload.length >= 6 && payload.all { it.digitToIntOrNull(16) != null }
+            if (match != null && (spacedHexBytes || compactHexBytes)) {
                 current = match.groupValues[1].uppercase()
                 sawHeader = true
-                groups.getOrPut(current) { StringBuilder() }.append(' ').append(match.groupValues[2])
+                groups.getOrPut(current) { StringBuilder() }.append(' ').append(payload)
             } else {
                 groups.getOrPut(current) { StringBuilder() }.append(' ').append(line)
             }

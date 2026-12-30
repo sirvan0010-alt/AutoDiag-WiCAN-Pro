@@ -62,7 +62,7 @@ class SimulatorWiCanTransport : WiCanTransport {
         cmd == "ATRV" -> "12.6V"
         cmd == "ATDP" -> "AUTO, ISO 15765-4 (CAN 11/500)"
         cmd == "ATDPN" -> "A6"
-        cmd == "0902" -> "49 02 01 S1MTEST0AUTCDAG01"
+        cmd == "0902" -> "49 02 01 53 31 4D 54 45 53 54 30 41 55 54 43 44 41 47 30 31"
         cmd == "03" -> "43 00"
         cmd == "010C" -> "41 0C 00 00"
         cmd.startsWith("AT") -> "OK"

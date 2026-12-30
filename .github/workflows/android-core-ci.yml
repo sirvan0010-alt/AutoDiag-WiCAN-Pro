@@ -201,7 +201,7 @@ jobs:
             fi
           fi
 
-          core_test_classes="$(printf '%s' "$core_test_classes" | xargs)"
+          core_test_classes="$(printf '%s\n' "$core_test_classes" | tr ' ' '\n' | sed '/^$/d' | sort -u | xargs)"
           {
             echo "core_tests=$core_tests"
             echo "core_test_all=$core_test_all"
