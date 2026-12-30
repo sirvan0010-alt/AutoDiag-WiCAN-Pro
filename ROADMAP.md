@@ -1,11 +1,28 @@
 # SEOBD Roadmap
 
 > Master specification: `docs/TODAY_MASTER_PLAN_2026-09-02.md`
+> CAN Learning & Automation: `docs/CAN_LEARNING_AUTOMATION.md` (**P0 / highest feature priority**)
 > Deep extraction evidence: `diagnostic-data/extraction/SEOBD_DEEP_EXTRACTION_01_12.md`
 > Repair/estimate architecture: `docs/REPAIR_KNOWLEDGE_ESTIMATE_ARCHITECTURE.md`
 > Oscilloscope architecture: `docs/OSCILLOSCOPE_ARCHITECTURE.md`
 > DTC memory architecture: `docs/DTC_MEMORY_AND_CLEAR_ARCHITECTURE.md`
 > UI tokens: `docs/UI_TESLA_THEME.md`
+
+## Priority override — CAN Learning & Automation (P0 / start next)
+
+This is the highest-priority feature stream. Implement on top of the existing CAN capture/mining foundation; do not create a parallel capture format or duplicate analyzer.
+
+- [ ] CL-001 passive WiCAN PRO capture session, bounded buffering and capture-quality telemetry
+- [ ] CL-002 timestamped event markers, baseline/event/post-event windows and repeated trials
+- [ ] CL-003 integrate and complete `CanMiningDiff` / `CanCaptureMiningAdapter` with deterministic tests
+- [ ] CL-004 repeatability-aware event classification and explainable confidence
+- [ ] CL-005 provenance-backed event library, capture hash, versioned export/import
+- [ ] CL-006 rule builder with replay/dry-run, audit, cooldown, debounce and stale-data gates
+- [ ] CL-007 Android BLE proximity trigger with hysteresis/dwell and authenticated action-provider boundary
+- [ ] CL-008 Tesla unlock automation only through a verified authenticated/authorized provider; no raw-CAN replay
+- [ ] Physical WiCAN PRO validation and firmware/transport compatibility record
+
+**Definition of done:** unit + simulator/replay tests, Android build/lint, exact-SHA CI success, evidence/provenance, Czech-first UI and safety review. No vehicle command may be triggered from an unverified CAN candidate.
 
 ## Research priority — deep evidence first
 - [x] Acquire and hash reference XAPK/native library
@@ -46,6 +63,18 @@
 - [x] Replay/simulator
 - [ ] Bus-load/error/drop visualization
 - [x] SLCAN frame codec with TCP chunk reassembly
+
+## Phase 2A — CAN Learning & Automation (P0; highest priority)
+See `docs/CAN_LEARNING_AUTOMATION.md`. This phase takes precedence over starting unrelated feature streams.
+- [ ] CL-001 passive capture lifecycle and capture-quality accounting
+- [ ] CL-002 event markers and experiment windows
+- [ ] CL-003 baseline/event differential analysis
+- [ ] CL-004 repeatable event candidate classification and confidence
+- [ ] CL-005 evidence-backed event library and portable profiles
+- [ ] CL-006 rule builder and deterministic dry-run/replay
+- [ ] CL-007 BLE proximity trigger
+- [ ] CL-008 authenticated action-provider integration (Tesla unlock)
+- [ ] Physical WiCAN PRO verification
 
 ## Phase 3 — ISO-TP / UDS / OBD
 - [x] ISO-TP frame classification
