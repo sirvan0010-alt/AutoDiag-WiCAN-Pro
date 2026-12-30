@@ -82,7 +82,8 @@ jobs:
                 previous_head="$PR_BEFORE_SHA"
                 if [[ -n "$previous_head" && "$previous_head" != "null" ]] && git cat-file -e "${previous_head}^{commit}" 2>/dev/null; then
                   # Include the previous update as well, so a cancelled in-flight run is not silently skipped.
-                  base="$(git rev-parse "${previous_head}^" 2>/dev/null || printf '%s' "$previous_head")"
+                  # Cover the previous update and one earlier commit to recover cancelled runs safely.
+                  base="$(git rev-parse "${previous_head}~2" 2>/dev/null || git rev-parse "${previous_head}^" 2>/dev/null || printf '%s' "$previous_head")"
                 else
                   base="$(git rev-parse "${head}^" 2>/dev/null || true)"
                 fi
@@ -144,6 +145,18 @@ jobs:
                   android/core/src/main/java/com/autodiag/core/transport/SimulatorWiCanTransport.kt)
                     core_tests=true
                     core_test_classes+=" com.autodiag.core.SimulatorPathTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/capability/VinAudit.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.VinAuditTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/capability/CapabilityDiscovery.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.SimulatorPathTest com.autodiag.core.VinAuditTest"
                     app_build=true
                     simulator_check=true
                     ;;

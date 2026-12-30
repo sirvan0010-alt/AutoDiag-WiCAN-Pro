@@ -26,6 +26,8 @@ class VinAuditTest {
         assertEquals(2, records.size)
         assertEquals("7E8", records[0].ecuAddress)
         assertEquals("7EA", records[1].ecuAddress)
+        assertEquals("WVWZZZ1JZXW000001", records[0].vin)
+        assertEquals("WVWZZZ1JZXW000002", records[1].vin)
         assertTrue(records[0].vin != records[1].vin)
     }
 

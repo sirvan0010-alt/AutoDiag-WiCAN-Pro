@@ -66,10 +66,19 @@ object VinResponseParser {
     }
 
     fun extractVin(body: String): String? {
-        vinRegex.find(body.uppercase().replace("\\s+".toRegex(), ""))?.value?.let { return it }
+        // Remove optional ECU headers before deciding whether the payload is hex or ASCII.
+        val normalized = body.lineSequence().joinToString(" ") { raw ->
+            val line = raw.trim()
+            val header = headerRegex.matchEntire(line)
+            if (header != null && header.groupValues[2].isNotBlank()) header.groupValues[2] else line
+        }
+        val upper = normalized.uppercase()
+        val compact = upper.replace("\\s+".toRegex(), "")
+        val hex = upper.replace("[^0-9A-F]".toRegex(), "")
+        val looksHexEncoded = hex.length >= 34 &&
+            compact.all { it in "0123456789ABCDEF" }
 
-        val hex = body.uppercase().replace("[^0-9A-F]".toRegex(), "")
-        if (hex.length >= 34) {
+        if (looksHexEncoded) {
             val bytes = buildList {
                 var i = 0
                 while (i + 1 < hex.length) {
@@ -78,8 +87,10 @@ object VinResponseParser {
                 }
             }
             val ascii = bytes.map { it.toChar() }.joinToString("")
-            vinRegex.find(ascii)?.value?.let { return it }
+            return vinRegex.find(ascii)?.value
         }
-        return null
+
+        // Do not match arbitrary runs of hexadecimal payload bytes as if they were a VIN.
+        return vinRegex.find(compact)?.value
     }
 }

@@ -1830,3 +1830,12 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - Actionlint's first pass identified ShellCheck style findings in the Feature Architect signal-collection step after the YAML syntax issue was corrected. Replaced `grep | wc -l` and `ls | wc -l` patterns with count-safe `grep -c`/ `find` pipelines; the next Actionlint run must confirm the complete workflow set is clean.
 - On PR synchronize, the detector now starts from the first parent of the previous PR head (when that commit is available). This intentionally includes the previous update as well as the current update, so a new push does not silently omit code from a run cancelled by concurrency. Initial/reopened PRs still receive full base-to-head validation.
 - **Verification pending:** the exact PR head must pass targeted Core regression tests, app build, simulator compile, Actionlint and CodeQL.
+
+
+## CI follow-up — 2026-12-30 (VIN hex-payload regression)
+
+- The corrected VIN audit fixture exposed a parser correctness risk: hexadecimal Mode 09 payloads consist only of characters that also belong to the VIN alphabet. Searching the raw hex text first can therefore fabricate a 17-character VIN from hexadecimal digits instead of decoding the ASCII payload.
+- `VinResponseParser.extractVin` now recognizes sufficiently long hex payloads, decodes bytes to ASCII first, and only applies direct VIN matching to non-hex text. `CapabilityDiscovery.extractVin` delegates to the same parser to avoid divergent behavior.
+- The VIN regression test now asserts the exact decoded VIN from each ECU, not merely that the two results differ. CI path mapping selects the VIN audit and simulator discovery tests for these two narrowly scoped Core files.
+- PR synchronize validation now compares against up to two commits before the previous head (falling back safely when history is unavailable), so a cancelled preceding run cannot silently leave the prior code changes untested.
+- **Verification pending:** targeted tests and all selected build/lint checks must pass on the latest exact PR SHA.
