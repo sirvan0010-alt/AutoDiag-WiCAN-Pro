@@ -8,11 +8,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SlcanCaptureControllerTest {
@@ -32,6 +32,69 @@ class SlcanCaptureControllerTest {
         assertEquals(0x123L, session.records.single().frame.id)
         assertEquals("2A 55", session.records.single().frame.hex())
         assertFalse(controller.isCapturing)
+        stream.stop()
+    }
+
+    @Test
+    fun pause_and_resume_exclude_only_the_paused_frames() = runTest {
+        var now = 1_000L
+        val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
+        val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
+        val controller = SlcanCaptureController(
+            stream = stream,
+            capture = CanCapture(clockNanos = { now }),
+            scope = backgroundScope,
+            clockNanos = { now },
+        )
+
+        controller.start(nowNanos = now)
+        controller.pause()
+        assertTrue(controller.isPaused)
+        now = 1_100L
+        incoming.emit("t1231AA\r".toByteArray())
+        testScheduler.advanceUntilIdle()
+
+        controller.resume()
+        assertFalse(controller.isPaused)
+        now = 1_200L
+        incoming.emit("t1231BB\r".toByteArray())
+        testScheduler.advanceUntilIdle()
+
+        val session = controller.stop()
+        assertNotNull(session)
+        assertEquals(1, session!!.frameCount)
+        assertEquals("BB", session.records.single().frame.hex())
+        stream.stop()
+    }
+
+    @Test
+    fun action_markers_create_windows_for_the_existing_diff_engine() = runTest {
+        var now = 1_000L
+        val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
+        val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
+        val controller = SlcanCaptureController(
+            stream = stream,
+            capture = CanCapture(clockNanos = { now }),
+            scope = backgroundScope,
+            clockNanos = { now },
+        )
+
+        controller.start(nowNanos = now)
+        now = 1_100L
+        val started = controller.markActionStarted("trial-1", "Pressed vehicle unlock")
+        now = 1_200L
+        val completed = controller.markActionCompleted("trial-1", "Vehicle responded")
+        val session = controller.stop()
+        assertNotNull(session)
+
+        val experiment = controller.createExperiment("exp-1", "Unlock observation", session!!)
+        val windows = experiment.windowsFor("trial-1", 50L, 50L)
+        assertNotNull(windows)
+        assertEquals(started.id, windows!!.startMarkerId)
+        assertEquals(completed.id, windows.completionMarkerId)
+        assertEquals(100L, windows.event.startNanos)
+        assertEquals(200L, windows.event.endNanos)
+        assertEquals(2, experiment.markers.size)
         stream.stop()
     }
 
