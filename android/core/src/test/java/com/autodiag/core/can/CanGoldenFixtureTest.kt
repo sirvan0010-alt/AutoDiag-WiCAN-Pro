@@ -68,7 +68,7 @@ class CanGoldenFixtureTest {
 
     @Test
     fun fixtureRecordsHaveStableCsvProjection() {
-        val frame = assertNotNull(SlcanCodec.decode("t7E840410C1AF8"))
+        val frame = assertNotNull(SlcanCodec.decode("t7E84410C1AF8"))
         val session = CanCaptureSession(
             startedAtNanos = 100L,
             records = listOf(CanCaptureRecord(120L, frame))

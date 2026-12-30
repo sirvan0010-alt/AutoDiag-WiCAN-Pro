@@ -1,6 +1,6 @@
 # CAN golden fixture v1
 # name|slcan|expected-kind|id-hex|dlc|payload-hex
-standard_data|t7E840410C1AF8|DATA|7E8|4|410C1AF8
+standard_data|t7E84410C1AF8|DATA|7E8|4|410C1AF8
 extended_data|T18DAF1102A0102|EXTENDED|18DAF110|2|0102
 standard_remote|r7E88|REMOTE|7E8|8|
 extended_remote|R18DAF1100|EXTENDED_REMOTE|18DAF110|0|

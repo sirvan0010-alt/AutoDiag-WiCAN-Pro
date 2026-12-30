@@ -5,7 +5,7 @@ import org.junit.Test
 
 class SlcanCodecTest {
     @Test fun decodesStandardFrame() {
-        val frame = SlcanCodec.decode("t7E840410C1AF8", 100L)!!
+        val frame = SlcanCodec.decode("t7E84410C1AF8", 100L)!!
         assertEquals(0x7E8L, frame.id)
         assertEquals("41 0C 1A F8", frame.hex())
         assertEquals(100L, frame.timestampNanos)
