@@ -1645,15 +1645,21 @@ The target example is a rear-button double press followed by a configurable 5/10
 
 ### 43.2 CAN Protocol Audit
 
-**Implementation status:** core SLCAN validation and regression coverage implemented; CI verification pending.
+**Implementation status:** reconnect-boundary fix and regression coverage implemented; exact-SHA Android Core CI and CodeQL verification pending.
 
 - Enforce standard 11-bit and extended 29-bit identifier ranges, classic-CAN DLC 0..8, exact payload length and strict hex parsing.
 - Preserve remote-frame DLC separately from payload bytes; carry it through SLCAN decode/encode, capture-v1 JSON and CSV evidence. Older v1 JSON remote captures without the new optional field remain readable with DLC 0 because the original requested length cannot be reconstructed.
 - Bound unterminated SLCAN input; oversized lines are discarded through the next CR and reported as parser diagnostics.
 - Preserve arbitrary TCP chunk boundaries and CRLF handling. The active transport bridge exposes malformed/oversized input through a separate error flow; invalid input never becomes a CAN frame.
-- Regression tests cover standard/extended/remote frames, invalid identifiers/DLC/payload, remote-DLC round trips, split chunks, CRLF, overlong input and visible parser errors.
-- Timestamp behavior is deterministic: frames in one transport chunk retain input order and may share that chunk's monotonic timestamp; later chunks receive later monotonic timestamps. Decoder reset clears partial bytes at a reconnect/stop boundary. Regression tests cover timestamp non-decrease, stable frame order and reset recovery.
-- Implementation is complete; exact-SHA Android Core CI and CodeQL remain the final verification gate.
+- Preserve deterministic timestamp behavior: frames in one transport chunk retain input order and may share that chunk's monotonic timestamp; later chunks receive later monotonic timestamps.
+- Reconnect correctness: WiCanTransport exposes an atomic TransportConnectionSession(state, generation). The generation increments after every successfully established connection, including automatic TCP reconnects. A generation change remains observable even if StateFlow conflates short-lived DISCONNECTED/RECONNECTING states.
+- SlcanCanFrameStream now collects incoming bytes only while connected, uses collectLatest to cancel the previous session collector, and resets its decoder both at each session boundary and when a session collector is cancelled. Partial bytes can never be joined to bytes from a later connection.
+- TCP reader binds reads to the concrete socket instance for the active session. Reconnect opens a new socket and publishes a new generation only after the connection succeeds. A cancelled/stale reader cannot overwrite the state of a newer connection attempt.
+- The session contract is implemented by TCP, simulator, replay and Android simulator transports. The legacy top-level core/ tree is not included in android/settings.gradle.kts and uses a separate legacy interface; it is intentionally not changed by this Android transport fix.
+- Regression tests cover split chunks, malformed input, rapid reconnect with intermediate states deliberately skipped, stale partial-frame rejection, ignoring incoming bytes while disconnected, and a real local TCP server that forces automatic reconnect and checks generation advancement.
+- CI maps the changed transport/stream files to their focused regression test classes while compiling dependent app and simulator modules. This avoids launching the entire 98-file Core test suite for this narrowly scoped contract change; all test sources still compile as part of the selected Core test task.
+- All SLCAN capture and decode paths remain passive RX. This change adds no CAN transmit path and does not send data to a vehicle.
+- Exact-SHA Android Core CI and CodeQL remain the final verification gate. Do not mark this point closed until the focused tests, app build, simulator compile, Actionlint, aggregate Android CI and CodeQL all pass on the same final code SHA.
 
 Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boundaries, malformed/partial frames, standard and extended identifiers, RTR/error flags where supported, DLC/payload validation, timestamp monotonicity, ordering ties, reconnect boundaries and capture-v1 compatibility. Check that parser errors are visible and never silently become valid frames.
 
@@ -1852,3 +1858,13 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - The VIN audit regression asserts the exact decoded VIN from both ECU responses; simulator discovery uses the same realistic byte representation.
 - Test evidence from run `52754260718`: 17 targeted tests executed, 15 passed and 2 failed (simulator VIN format and multi-ECU header grouping). Those two causes have now been corrected. The run's simulator compilation and workflow lint passed; Android app build was still running when inspected.
 - **Verified:** the corrected `SimulatorPathTest` and `VinAuditTest` passed, as did the dependent app build, simulator compilation and workflow lint.
+
+
+## CAN reconnect follow-up — 2026-12-30
+
+- Implemented a monotonically increasing connection-session generation in the active Android WiCanTransport contract so rapid reconnects cannot be hidden by StateFlow conflation.
+- Updated TCP, simulator, replay and Android simulator transports plus all test fakes to publish the same session contract.
+- Reworked SlcanCanFrameStream to scope its parser to one connected session and discard partial frames at every session boundary/cancellation.
+- Bound TCP reads to the socket instance that owns the session; reconnect generation advances only after a new socket is established.
+- Added regression coverage for rapid reconnect without an observable intermediate state, ignored bytes while disconnected and automatic TCP reconnect against a local test server. CI now selects focused tests and compiles dependent modules.
+- Verification pending: run Android CI, Actionlint and CodeQL on the exact commit before marking 43.2 complete.

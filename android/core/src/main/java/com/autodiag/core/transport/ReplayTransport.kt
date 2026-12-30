@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Deterministic transport that replays captured RX chunks in response to matching TX. */
 class ReplayTransport(
@@ -13,22 +14,32 @@ class ReplayTransport(
     override val name: String = "replay"
 ) : WiCanTransport {
     private val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64)
-    private val mutableState = MutableStateFlow(ConnectionState.DISCONNECTED)
+    private val mutableConnectionSession = MutableStateFlow(
+        TransportConnectionSession(ConnectionState.DISCONNECTED, generation = 0L)
+    )
     private val mutableMetrics = MutableStateFlow(TransportMetrics())
     private var cursor = 0
 
-    override val state: ConnectionState get() = mutableState.value
+    override val state: ConnectionState get() = mutableConnectionSession.value.state
+    override val connectionSession: StateFlow<TransportConnectionSession> =
+        mutableConnectionSession.asStateFlow()
     override val metrics: StateFlow<TransportMetrics> get() = mutableMetrics
 
     override suspend fun connect(config: TransportConfig): Result<Unit> {
         cursor = 0
-        mutableState.value = ConnectionState.CONNECTED
+        val current = mutableConnectionSession.value
+        mutableConnectionSession.value = TransportConnectionSession(
+            ConnectionState.CONNECTED,
+            current.generation + 1L
+        )
         mutableMetrics.value = TransportMetrics(connectedAtMs = System.currentTimeMillis())
         return Result.success(Unit)
     }
 
     override suspend fun disconnect() {
-        mutableState.value = ConnectionState.DISCONNECTED
+        mutableConnectionSession.value = mutableConnectionSession.value.copy(
+            state = ConnectionState.DISCONNECTED
+        )
     }
 
     override suspend fun sendDiagnosticRequest(request: ReadOnlyDiagnosticRequest): Result<Unit> {

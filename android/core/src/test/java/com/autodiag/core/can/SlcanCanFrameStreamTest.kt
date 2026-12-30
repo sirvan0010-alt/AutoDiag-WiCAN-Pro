@@ -2,6 +2,7 @@ package com.autodiag.core.can
 
 import com.autodiag.core.transport.ConnectionState
 import com.autodiag.core.transport.TransportConfig
+import com.autodiag.core.transport.TransportConnectionSession
 import com.autodiag.core.transport.TransportMetrics
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
@@ -46,10 +47,72 @@ class SlcanCanFrameStreamTest {
         bridge.stop()
     }
 
+    @Test fun partialFrameIsDiscardedWhenRapidReconnectChangesGeneration() = runTest {
+        val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 8)
+        val transport = FakeTransport(incoming)
+        val bridge = SlcanCanFrameStream(transport, this)
+        val received = mutableListOf<CanFrame>()
+        val collector = backgroundScope.launch { bridge.frames.collect { received += it } }
+        testScheduler.runCurrent()
+
+        // This is a deliberately incomplete frame from session 1.
+        incoming.emit("t1232A".toByteArray())
+        testScheduler.runCurrent()
+
+        // Intermediate DISCONNECTED/RECONNECTING values are intentionally not
+        // published: StateFlow may conflate them. The generation must still reset.
+        transport.setSession(ConnectionState.CONNECTED, generation = 2L)
+        testScheduler.runCurrent()
+
+        // The remainder from the old socket must not complete the old frame.
+        incoming.emit("B5C\r".toByteArray())
+        incoming.emit("t1241BB\r".toByteArray())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, received.size)
+        assertEquals(0x124L, received.single().id)
+        assertEquals("BB", received.single().hex())
+        collector.cancel()
+        bridge.stop()
+    }
+
+    @Test fun incomingBytesWhileDisconnectedAreIgnored() = runTest {
+        val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 8)
+        val transport = FakeTransport(incoming)
+        val bridge = SlcanCanFrameStream(transport, this)
+        val received = mutableListOf<CanFrame>()
+        val collector = backgroundScope.launch { bridge.frames.collect { received += it } }
+        testScheduler.runCurrent()
+
+        transport.setSession(ConnectionState.DISCONNECTED, generation = 1L)
+        testScheduler.runCurrent()
+        incoming.emit("t1231AA\r".toByteArray())
+        testScheduler.runCurrent()
+
+        transport.setSession(ConnectionState.CONNECTED, generation = 2L)
+        testScheduler.runCurrent()
+        incoming.emit("t1241BB\r".toByteArray())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, received.size)
+        assertEquals(0x124L, received.single().id)
+        collector.cancel()
+        bridge.stop()
+    }
+
     private class FakeTransport(private val incoming: Flow<ByteArray>) : WiCanTransport {
         override val name = "test"
-        override val state = ConnectionState.CONNECTED
+        private val mutableSession = MutableStateFlow(
+            TransportConnectionSession(ConnectionState.CONNECTED, generation = 1L)
+        )
+        override val state: ConnectionState get() = mutableSession.value.state
+        override val connectionSession: StateFlow<TransportConnectionSession> = mutableSession
         override val metrics: StateFlow<TransportMetrics> = MutableStateFlow(TransportMetrics())
+
+        fun setSession(state: ConnectionState, generation: Long) {
+            mutableSession.value = TransportConnectionSession(state, generation)
+        }
+
         override suspend fun connect(config: TransportConfig) = Result.success(Unit)
         override suspend fun disconnect() = Unit
         override suspend fun sendDiagnosticRequest(request: com.autodiag.core.transport.ReadOnlyDiagnosticRequest) = Result.success(Unit)

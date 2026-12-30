@@ -159,6 +159,30 @@ jobs:
                       core_test_all=true
                     fi
                     ;;
+                  android/core/src/main/java/com/autodiag/core/transport/WiCanTransport.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.SlcanCanFrameStreamTest com.autodiag.core.can.SlcanCaptureControllerTest com.autodiag.core.transport.TcpWiCanTransportTest com.autodiag.core.transport.ReplayTransportTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/transport/TcpWiCanTransport.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.SlcanCanFrameStreamTest com.autodiag.core.transport.TcpWiCanTransportTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/SlcanCanFrameStream.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.SlcanCanFrameStreamTest com.autodiag.core.can.SlcanCaptureControllerTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/transport/ReplayTransport.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.transport.ReplayTransportTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
                   android/core/src/main/java/com/autodiag/core/can/CanCaptureJson.kt)
                     core_tests=true
                     core_test_classes+=" com.autodiag.core.can.CanCaptureJsonTest"

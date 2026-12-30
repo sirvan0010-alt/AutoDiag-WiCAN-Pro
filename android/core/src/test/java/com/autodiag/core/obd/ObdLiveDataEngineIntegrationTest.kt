@@ -2,6 +2,7 @@ package com.autodiag.core.obd
 
 import com.autodiag.core.transport.ConnectionState
 import com.autodiag.core.transport.TransportConfig
+import com.autodiag.core.transport.TransportConnectionSession
 import com.autodiag.core.transport.TransportMetrics
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
@@ -109,6 +110,8 @@ class ObdLiveDataEngineIntegrationTest {
 
         override val name: String = "fake-elm"
         override val state: ConnectionState = ConnectionState.CONNECTED
+        override val connectionSession: StateFlow<TransportConnectionSession> =
+            MutableStateFlow(TransportConnectionSession(ConnectionState.CONNECTED, 1L))
         override val metrics: StateFlow<TransportMetrics> = _metrics
 
         override suspend fun connect(config: TransportConfig): Result<Unit> = Result.success(Unit)

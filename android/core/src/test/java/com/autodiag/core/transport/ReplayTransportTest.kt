@@ -35,6 +35,24 @@ class ReplayTransportTest {
     }
 
     @Test
+    fun eachReconnectPublishesANewSessionGeneration() = runBlocking {
+        val transport = ReplayTransport(emptyList())
+        assertEquals(0L, transport.connectionSession.value.generation)
+
+        transport.connect(config()).getOrThrow()
+        assertEquals(ConnectionState.CONNECTED, transport.connectionSession.value.state)
+        assertEquals(1L, transport.connectionSession.value.generation)
+
+        transport.disconnect()
+        assertEquals(ConnectionState.DISCONNECTED, transport.connectionSession.value.state)
+        assertEquals(1L, transport.connectionSession.value.generation)
+
+        transport.connect(config()).getOrThrow()
+        assertEquals(ConnectionState.CONNECTED, transport.connectionSession.value.state)
+        assertEquals(2L, transport.connectionSession.value.generation)
+    }
+
+    @Test
     fun mismatchedTxDoesNotAdvanceReplay() = runBlocking {
         val transport = ReplayTransport(listOf(record(CaptureDirection.TX, "010C\r")))
         transport.connect(config())

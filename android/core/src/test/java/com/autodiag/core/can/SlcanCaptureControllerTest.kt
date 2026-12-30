@@ -2,6 +2,7 @@ package com.autodiag.core.can
 
 import com.autodiag.core.transport.ConnectionState
 import com.autodiag.core.transport.TransportConfig
+import com.autodiag.core.transport.TransportConnectionSession
 import com.autodiag.core.transport.TransportMetrics
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
@@ -126,6 +127,8 @@ class SlcanCaptureControllerTest {
     private class FakeTransport(private val incoming: Flow<ByteArray>) : WiCanTransport {
         override val name = "test"
         override val state = ConnectionState.CONNECTED
+        override val connectionSession: StateFlow<TransportConnectionSession> =
+            MutableStateFlow(TransportConnectionSession(ConnectionState.CONNECTED, 1L))
         override val metrics: StateFlow<TransportMetrics> = MutableStateFlow(TransportMetrics())
         override suspend fun connect(config: TransportConfig) = Result.success(Unit)
         override suspend fun disconnect() = Unit

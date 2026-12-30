@@ -7,6 +7,7 @@ import com.autodiag.core.capability.CapabilityIds
 import com.autodiag.core.capability.CapabilityStatus
 import com.autodiag.core.obd.Elm327Session
 import com.autodiag.core.obd.Mode01Decoder
+import com.autodiag.core.transport.ConnectionState
 import com.autodiag.core.transport.SimulatorWiCanTransport
 import com.autodiag.core.transport.TransportConfig
 import com.autodiag.core.transport.TransportMode
@@ -28,6 +29,8 @@ class SimulatorPathTest {
         transport.connect(
             TransportConfig(host = "simulator", port = 0, mode = TransportMode.SIMULATOR)
         ).getOrThrow()
+        assertEquals(ConnectionState.CONNECTED, transport.connectionSession.value.state)
+        assertEquals(1L, transport.connectionSession.value.generation)
 
         val session = Elm327Session(transport)
         session.initialize().getOrThrow()
