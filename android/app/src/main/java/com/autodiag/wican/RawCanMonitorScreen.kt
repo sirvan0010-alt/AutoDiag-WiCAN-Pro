@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.autodiag.core.can.CanFrame
 import com.autodiag.core.can.RawCanMonitorState
+import com.autodiag.wican.ui.components.DiagnosticHelp
+import com.autodiag.wican.ui.components.InfoTooltip
 
 @Composable
 fun RawCanMonitorScreen(
@@ -41,14 +43,20 @@ fun RawCanMonitorScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("Live CAN Monitor", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text("SLCAN / classic CAN 2.0 · ${if (state.paused) "PAUZA" else "LIVE"}")
+                Text("SLCAN / classic CAN 2.0 · ${if (state.paused) "PAUZA" else "LIVE"} · RX only")
             }
-            Text("RX ${state.stats.receivedFrames}", style = MaterialTheme.typography.titleMedium)
+            Row {
+                InfoTooltip(
+                    text = DiagnosticHelp.RAW_CAN_MONITOR,
+                    contentDescription = "Nápověda k pasivnímu CAN monitoru"
+                )
+                Text("RX ${state.stats.receivedFrames}", style = MaterialTheme.typography.titleMedium)
+            }
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Frame rate: ${state.stats.frameRateHz()?.let { String.format("%.1f Hz", it) } ?: "—"}", modifier = Modifier.weight(1f))
-            Text("Bytes: ${state.stats.receivedBytes}")
+            Text("Frekvence rámců: ${state.stats.frameRateHz()?.let { String.format("%.1f Hz", it) } ?: "—"}", modifier = Modifier.weight(1f))
+            Text("Bajty: ${state.stats.receivedBytes}")
         }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
@@ -65,9 +73,9 @@ fun RawCanMonitorScreen(
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onPauseToggle, modifier = Modifier.weight(1f)) {
-                Text(if (state.paused) "Pokračovat" else "Pause")
+                Text(if (state.paused) "Pokračovat" else "Pauza")
             }
-            OutlinedButton(onClick = onClear, modifier = Modifier.weight(1f)) { Text("Clear") }
+            OutlinedButton(onClick = onClear, modifier = Modifier.weight(1f)) { Text("Vymazat") }
         }
         Spacer(Modifier.height(8.dp))
         Text("Zobrazeno ${state.frames.size} / ${state.maxFrames} rámců · statistiky RX běží i při filtru/pauze", style = MaterialTheme.typography.bodySmall)

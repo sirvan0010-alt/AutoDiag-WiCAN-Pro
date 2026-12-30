@@ -179,6 +179,9 @@ The goal is **not** to make a cosmetic WiCAN controller. WiCAN PRO remains the h
 
 ## Documentation entry point
 
+Start with the [Czech user guide](docs/USER_GUIDE_CS.md) for connection states, data provenance, verification levels, passive CAN capture and current implementation limits.
+
+
 The single authoritative implementation plan is [`docs/TODAY_MASTER_PLAN_2026-09-02.md`](docs/TODAY_MASTER_PLAN_2026-09-02.md). All numbered work, priorities, CI, CAN, help and audit status live there.
 
 Before changing diagnostic architecture, read `docs/ARCHITECTURE_OVERVIEW.md`.

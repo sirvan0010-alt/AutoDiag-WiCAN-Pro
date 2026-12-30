@@ -36,6 +36,7 @@ jobs:
       simulator_check: ${{ steps.paths.outputs.simulator_check }}
       simulator_tests: ${{ steps.paths.outputs.simulator_tests }}
       workflow_check: ${{ steps.paths.outputs.workflow_check }}
+      docs_check: ${{ steps.paths.outputs.docs_check }}
       reason: ${{ steps.paths.outputs.reason }}
     steps:
       - name: Checkout
@@ -67,6 +68,7 @@ jobs:
           simulator_check=false
           simulator_tests=false
           workflow_check=false
+          docs_check=false
           reason="No Android build inputs changed; documentation/non-Android-only change."
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" && "$FULL_VALIDATION" == "true" ]]; then
@@ -238,6 +240,9 @@ jobs:
                   .github/workflows/*)
                     workflow_check=true
                     ;;
+                  README.md|help_content_schema.md|docs/*|.github/scripts/validate_help_docs.py|android/app/src/main/java/com/autodiag/wican/ui/components/InfoTooltip.kt|android/app/src/main/java/com/autodiag/wican/ui/components/DiagnosticHelp.kt|android/app/src/main/java/com/autodiag/wican/LiveDataScreen.kt|android/app/src/main/java/com/autodiag/wican/RawCanMonitorScreen.kt)
+                    docs_check=true
+                    ;;
                   android/*)
                     # Unknown Android paths are treated conservatively.
                     core_tests=true
@@ -248,7 +253,7 @@ jobs:
                 esac
               done < changed-files.txt
 
-              if [[ "$core_tests" == "true" || "$app_build" == "true" || "$simulator_check" == "true" || "$workflow_check" == "true" ]]; then
+              if [[ "$core_tests" == "true" || "$app_build" == "true" || "$simulator_check" == "true" || "$workflow_check" == "true" || "$docs_check" == "true" ]]; then
                 reason="Selected checks from changed Android/build/workflow paths."
               fi
             fi
@@ -263,6 +268,7 @@ jobs:
             echo "simulator_check=$simulator_check"
             echo "simulator_tests=$simulator_tests"
             echo "workflow_check=$workflow_check"
+            echo "docs_check=$docs_check"
             echo "reason=$reason"
           } >> "$GITHUB_OUTPUT"
 
@@ -398,6 +404,18 @@ jobs:
           tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
           /tmp/actionlint -color
 
+  docs-validation:
+    name: Czech help and documentation validation
+    needs: detect
+    if: needs.detect.outputs.docs_check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate help coverage, links, examples and plan numbering
+        run: python3 .github/scripts/validate_help_docs.py
+
   ci-result:
     name: Android CI result
     if: always()
@@ -407,6 +425,7 @@ jobs:
       - app-build
       - simulator-check
       - workflow-check
+      - docs-validation
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -417,6 +436,7 @@ jobs:
           APP_RESULT: ${{ needs.app-build.result }}
           SIMULATOR_RESULT: ${{ needs.simulator-check.result }}
           WORKFLOW_RESULT: ${{ needs.workflow-check.result }}
+          DOCS_RESULT: ${{ needs.docs-validation.result }}
         shell: bash
         run: |
           set -euo pipefail
@@ -424,7 +444,7 @@ jobs:
             echo "Path detection did not succeed: $DETECT_RESULT"
             exit 1
           }
-          for result in "$CORE_RESULT" "$APP_RESULT" "$SIMULATOR_RESULT" "$WORKFLOW_RESULT"; do
+          for result in "$CORE_RESULT" "$APP_RESULT" "$SIMULATOR_RESULT" "$WORKFLOW_RESULT" "$DOCS_RESULT"; do
             if [[ "$result" != "success" && "$result" != "skipped" ]]; then
               echo "A selected validation job did not pass: $result"
               exit 1
