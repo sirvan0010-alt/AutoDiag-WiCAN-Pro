@@ -35,7 +35,7 @@ class SlcanCodecTest {
     @Test fun handlesChunkBoundariesAndCrLf() {
         val decoder = SlcanCodec.StreamDecoder()
         assertTrue(decoder.accept("t1232AA").isEmpty())
-        val frames = decoder.accept("BB\r\nt7E802010C\r")
+        val frames = decoder.accept("BB\r\nt7E82010C\r")
         assertEquals(2, frames.size)
         assertEquals("AA BB", frames[0].hex())
         assertEquals("01 0C", frames[1].hex())
@@ -43,8 +43,8 @@ class SlcanCodecTest {
 
     @Test fun timestampsAreNonDecreasingAndFrameOrderIsStable() {
         val decoder = SlcanCodec.StreamDecoder()
-        val firstChunk = decoder.accept("t1230\\rt1240\\r", 100L)
-        val secondChunk = decoder.accept("t1250\\r", 200L)
+        val firstChunk = decoder.accept("t1230\rt1240\r", 100L)
+        val secondChunk = decoder.accept("t1250\r", 200L)
         val frames = firstChunk + secondChunk
         assertEquals(listOf(0x123L, 0x124L, 0x125L), frames.map { it.id })
         assertEquals(listOf(100L, 100L, 200L), frames.map { it.timestampNanos })
@@ -55,8 +55,8 @@ class SlcanCodecTest {
         val decoder = SlcanCodec.StreamDecoder()
         assertTrue(decoder.accept("t1231AA").isEmpty())
         decoder.reset()
-        assertTrue(decoder.accept("BB\\r").isEmpty())
-        assertEquals(0x123L, decoder.accept("t1231AA\\r").single().id)
+        assertTrue(decoder.accept("BB\r").isEmpty())
+        assertEquals(0x123L, decoder.accept("t1231AA\r").single().id)
     }
 
     @Test fun reportsMalformedAndRecoversAfterFragmentedBufferOverflow() {
