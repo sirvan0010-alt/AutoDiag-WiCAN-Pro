@@ -28,4 +28,14 @@ class VerifiedCanCommandTest {
             VerifiedCanCommand("door.unlock", "vehicle", "v1", "evidence", "", 10_000L)
         }
     }
+
+    @Test
+    fun rejectsNonPositiveCommandExpiry() {
+        assertFailsWith<IllegalArgumentException> {
+            VerifiedCanCommand("door.unlock", "vehicle", "v1", "evidence", "confirmation", 0L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            VerifiedCanCommand("door.unlock", "vehicle", "v1", "evidence", "confirmation", -1L)
+        }
+    }
 }

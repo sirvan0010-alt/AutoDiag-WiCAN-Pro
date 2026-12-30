@@ -69,4 +69,68 @@ class TcpWiCanTransportTest {
             acceptThread.join(1_000L)
         }
     }
+
+    @Test
+    fun refusesValidatedDiagnosticRequestOutsideElm327Mode() = runBlocking {
+        val server = ServerSocket(0)
+        val transport = TcpWiCanTransport()
+        var peer: Socket? = null
+        try {
+            assertTrue(
+                transport.connect(
+                    TransportConfig(
+                        host = "127.0.0.1",
+                        port = server.localPort,
+                        mode = TransportMode.SLCAN_RAW,
+                        readTimeoutMs = 1_000
+                    )
+                ).isSuccess
+            )
+            peer = server.accept()
+            assertTrue(
+                transport.sendDiagnosticRequest(ReadOnlyDiagnosticRequest.parse("010C")).isFailure
+            )
+            assertEquals(0, peer.getInputStream().available())
+        } finally {
+            transport.disconnect()
+            runCatching { peer?.close() }
+            runCatching { server.close() }
+        }
+    }
+
+    @Test
+    fun sendsValidatedReadOnlyRequestAsElm327Text() = runBlocking {
+        val server = ServerSocket(0)
+        val transport = TcpWiCanTransport()
+        var peer: Socket? = null
+        try {
+            assertTrue(
+                transport.connect(
+                    TransportConfig(
+                        host = "127.0.0.1",
+                        port = server.localPort,
+                        mode = TransportMode.ELM327,
+                        readTimeoutMs = 1_000
+                    )
+                ).isSuccess
+            )
+            peer = server.accept().apply { soTimeout = 2_000 }
+            assertTrue(
+                transport.sendDiagnosticRequest(ReadOnlyDiagnosticRequest.parse("010C")).isSuccess
+            )
+
+            val received = ByteArray(5)
+            var offset = 0
+            while (offset < received.size) {
+                val count = peer.getInputStream().read(received, offset, received.size - offset)
+                check(count >= 0) { "TCP peer closed before the complete ELM327 request arrived" }
+                offset += count
+            }
+            assertEquals("010C\r", String(received, Charsets.US_ASCII))
+        } finally {
+            transport.disconnect()
+            runCatching { peer?.close() }
+            runCatching { server.close() }
+        }
+    }
 }

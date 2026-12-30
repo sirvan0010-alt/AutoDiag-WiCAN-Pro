@@ -20,6 +20,7 @@ class AutomationSafetyBoundaryTest {
             listOf(SemanticSignal("can.candidate.0x123", 1.0, source = "unverified CAN mining candidate"))
         )
         assertFalse(result.triggered)
+        assertEquals("WRITE_COMMAND_REQUIRES_SEPARATE_SAFETY_GATE", result.reason)
     }
 
     @Test

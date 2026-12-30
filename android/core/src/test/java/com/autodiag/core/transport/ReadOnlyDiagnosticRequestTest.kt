@@ -25,4 +25,10 @@ class ReadOnlyDiagnosticRequestTest {
             assertFailsWith<IllegalArgumentException> { ReadOnlyDiagnosticRequest.parse(it) }
         }
     }
+
+    @Test
+    fun normalizesAndSerializesOneReadOnlyRequestWithOneTerminator() {
+        val request = ReadOnlyDiagnosticRequest.parse(" 010c ")
+        assertEquals("010C\r", String(request.toWireBytes(), Charsets.US_ASCII))
+    }
 }
