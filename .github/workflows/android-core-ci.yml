@@ -4,16 +4,16 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-core-ci.yml'
   pull_request:
     branches:
       - main
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-core-ci.yml'
   workflow_dispatch:
+    inputs:
+      full_validation:
+        description: 'Run the complete Android validation, regardless of changed paths'
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -23,7 +23,150 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  detect:
+    name: Detect affected Android areas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      core_tests: ${{ steps.paths.outputs.core_tests }}
+      app_build: ${{ steps.paths.outputs.app_build }}
+      simulator_check: ${{ steps.paths.outputs.simulator_check }}
+      simulator_tests: ${{ steps.paths.outputs.simulator_tests }}
+      reason: ${{ steps.paths.outputs.reason }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed files
+        id: paths
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          FULL_VALIDATION: ${{ inputs.full_validation }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          core_tests=false
+          app_build=false
+          simulator_check=false
+          simulator_tests=false
+          reason="No Android build inputs changed; documentation/non-Android-only change."
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$FULL_VALIDATION" == "true" ]]; then
+            core_tests=true
+            app_build=true
+            simulator_check=true
+            reason="Manual full validation requested."
+          else
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              base="$PR_BASE_SHA"
+              head="$PR_HEAD_SHA"
+            else
+              base="$BEFORE_SHA"
+              head="$AFTER_SHA"
+            fi
+
+            if [[ -z "$base" || "$base" =~ ^0+$ || -z "$head" ]]; then
+              core_tests=true
+              app_build=true
+              simulator_check=true
+              reason="No usable comparison base; conservative full Android validation."
+            else
+              git diff --name-only "$base...$head" > changed-files.txt
+              echo "Changed files:"
+              cat changed-files.txt
+
+              while IFS= read -r file; do
+                [[ -z "$file" ]] && continue
+
+                case "$file" in
+                  android/core/src/test/*)
+                    core_tests=true
+                    ;;
+                  android/core/src/main/*)
+                    core_tests=true
+                    app_build=true
+                    ;;
+                  android/simulator/src/test/*)
+                    simulator_check=true
+                    simulator_tests=true
+                    ;;
+                  android/simulator/src/main/*)
+                    simulator_check=true
+                    ;;
+                  android/app/*)
+                    app_build=true
+                    ;;
+                  android/settings.gradle.kts|android/build.gradle.kts|android/gradle.properties|android/gradle/*|android/gradlew|android/gradlew.bat|gradle/*|buildSrc/*|build-logic/*|.github/workflows/*)
+                    core_tests=true
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/*)
+                    # Unknown Android paths are treated conservatively.
+                    core_tests=true
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                esac
+              done < changed-files.txt
+
+              if [[ "$core_tests" == "true" || "$app_build" == "true" || "$simulator_check" == "true" ]]; then
+                reason="Selected checks from changed Android/build/workflow paths."
+              fi
+            fi
+          fi
+
+          {
+            echo "core_tests=$core_tests"
+            echo "app_build=$app_build"
+            echo "simulator_check=$simulator_check"
+            echo "simulator_tests=$simulator_tests"
+            echo "reason=$reason"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Android CI selection"
+            echo "- Core unit tests: $core_tests"
+            echo "- App debug build: $app_build"
+            echo "- Simulator compile/tests: $simulator_check"
+            echo "- Reason: $reason"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   core-tests:
+    name: Core unit tests
+    needs: detect
+    if: needs.detect.outputs.core_tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Run core unit tests
+        run: gradle :core:testDebugUnitTest --no-daemon
+
+  app-build:
+    name: Android app debug build
+    needs: detect
+    if: needs.detect.outputs.app_build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -41,5 +184,64 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Run core unit tests and compile app
-        run: gradle :core:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Assemble Android app
+        run: gradle :app:assembleDebug --no-daemon
+
+  simulator-check:
+    name: Simulator compile and tests
+    needs: detect
+    if: needs.detect.outputs.simulator_check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile simulator
+        run: gradle :simulator:compileDebugKotlin --no-daemon
+      - name: Run simulator unit tests when changed
+        if: needs.detect.outputs.simulator_tests == 'true'
+        run: gradle :simulator:testDebugUnitTest --no-daemon
+
+  ci-result:
+    name: Android CI result
+    if: always()
+    needs:
+      - detect
+      - core-tests
+      - app-build
+      - simulator-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all selected checks to pass
+        env:
+          DETECT_RESULT: ${{ needs.detect.result }}
+          CORE_RESULT: ${{ needs.core-tests.result }}
+          APP_RESULT: ${{ needs.app-build.result }}
+          SIMULATOR_RESULT: ${{ needs.simulator-check.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DETECT_RESULT" == "success" ]] || {
+            echo "Path detection did not succeed: $DETECT_RESULT"
+            exit 1
+          }
+          for result in "$CORE_RESULT" "$APP_RESULT" "$SIMULATOR_RESULT"; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "A selected validation job did not pass: $result"
+              exit 1
+            fi
+          done
+          echo "All selected Android validation jobs passed or were correctly skipped."

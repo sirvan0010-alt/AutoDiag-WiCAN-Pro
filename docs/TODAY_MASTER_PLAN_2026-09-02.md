@@ -1624,15 +1624,20 @@ The target example is a rear-button double press followed by a configurable 5/10
 
 ### 43.1 CI baseline reliability and efficient execution
 
-**Current implementation point:** restore a valid Android build/test gate and prevent obsolete duplicate CI runs.
+**Implementation update:** selective Android CI orchestration is implemented in `.github/workflows/android-core-ci.yml`; exact-SHA validation is pending.
 
-- Android Core CI runs :core:testDebugUnitTest and :app:assembleDebug on Android source/workflow changes.
-- CodeQL compiles the Kotlin/Java project from android/ and analyzes the resulting code.
-- Both workflows use concurrency groups keyed by github.head_ref || github.ref_name with cancel-in-progress: true and explicit job timeouts, so push/PR duplicates for one branch collapse into one active run.
-- Feature branches are validated by pull_request workflows; direct push workflows run on main, with workflow_dispatch for explicit branch validation. Documentation-only commits do not trigger Android build CI.
-- The stale, unimplemented SignalDecoderDefinition/findDecoderCandidates path is removed from GitHubDiagnosticDataProvider until a typed data contract and parser actually exist.
-- One cohesive numbered point is one commit. Do not commit each minor edit; run CI once after the complete point. A failed gate blocks marking the point verified, not the next documentation update.
-- Status for this commit: implementation included; exact-SHA Android CI and CodeQL results must be checked before declaring this point verified.
+- The workflow no longer uses workflow-level path filters. Every PR targeting `main` and every push to `main` reaches the lightweight detector and the stable `Android CI result` aggregator, avoiding missing/skipped required checks on documentation-only changes.
+- The detector compares the PR base/head or push before/after commit and selects only affected validations. If the comparison base is missing, paths are unknown, or a build/workflow configuration changes, it conservatively selects the broader validation set.
+- Core test-only changes run `:core:testDebugUnitTest` without rebuilding the app. Core production-source changes run core tests and the app debug build because public/shared API changes can affect app compilation.
+- App-only changes run `:app:assembleDebug`; simulator changes run simulator compilation and simulator unit tests when simulator test sources changed.
+- Android settings/build files, Gradle wrapper/configuration, build logic, workflow changes and unclassified Android paths trigger the conservative full set (core tests, app build and simulator compile).
+- A manual `workflow_dispatch` defaults to full validation; the operator can explicitly disable that input to use path selection.
+- The always-run `Android CI result` job fails if detection fails or any selected job fails, and accepts only intentionally skipped jobs. Configure this stable check as the required Android CI branch-protection check; do not require individual conditional jobs.
+- CodeQL remains an independent security gate and is not path-selectively weakened. Diagnostic database validation remains independently scoped to diagnostic data/tool changes. No security scanner, regression test or safety gate is removed.
+- The workflow uses first-party GitHub Actions already present in the repository; no new third-party path-filter action or dependency was introduced.
+- Simulator/replay validation remains offline. No job connects to WiCAN hardware or sends CAN traffic to a vehicle.
+- Existing Android/Core CI and CodeQL status on commit `90c8947bb0d2cdd56984d85f3ddf670f6573dcdf`: CodeQL passed; Android Core CI was still running at the last status check. This selective-CI change must be validated on its own exact commit before point 43.1 is marked verified.
+- One cohesive numbered point is one commit. Do not commit each minor edit; a failed gate blocks marking the point verified, not the next documentation update.
 
 ### 43.2 CAN Protocol Audit
 
