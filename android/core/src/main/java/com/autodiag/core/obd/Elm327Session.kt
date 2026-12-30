@@ -1,5 +1,6 @@
 package com.autodiag.core.obd
 
+import com.autodiag.core.transport.ReadOnlyDiagnosticRequest
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -95,7 +96,8 @@ class Elm327Session(private val transport: WiCanTransport) {
                     reader.collect { }
                 }
 
-                transport.send((command.trim() + "\r").toByteArray(Charsets.US_ASCII)).getOrThrow()
+                val request = ReadOnlyDiagnosticRequest.parse(command)
+                transport.sendDiagnosticRequest(request).getOrThrow()
                 collectJob.await()
             }
 

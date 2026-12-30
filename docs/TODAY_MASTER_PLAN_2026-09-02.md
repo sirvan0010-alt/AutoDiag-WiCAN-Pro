@@ -1663,14 +1663,15 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.4 Safety architecture gate
 
-Static and unit checks must prove that:
-- capture modules do not access TX;
-- replay/simulator output cannot reach a live vehicle transport;
-- read-only diagnostic requests use a separate typed interface;
-- vehicle-control TX is reachable only through Verified CAN Command Provider;
-- arbitrary frame/payload transmission is not exposed to UI or rule engine;
-- unverified candidates cannot be executable triggers;
-- no safety-critical operation is enabled by default.
+**Implementation status:** Android transport write surface narrowed to validated read-only ELM327 requests; opaque provider contract and regression tests added. Exact-SHA CI verification pending. The legacy top-level `core/` source tree is not included in `android/settings.gradle.kts`; this point governs the active Android `:core` and `:simulator` modules.
+
+- `WiCanTransport` exposes `sendDiagnosticRequest(ReadOnlyDiagnosticRequest)`, not generic `send(ByteArray)`. Request construction is private and the parser accepts only a strict allowlist of adapter setup/query commands and read-only OBD services (01, 03, 06, 07, 09, 0A). Write/control services (04, 08 and UDS write/control services), arbitrary AT commands, malformed text and control-character injection are rejected before reaching the transport.
+- TCP, simulator, replay and diagnostic-capture decorator implementations accept only that typed request. Raw serialization remains internal to the transport module, and the TCP transport refuses diagnostic writes unless it is explicitly connected in ELM327 mode. Replay remains a local fixture-driven test transport; it cannot route output to a live transport.
+- SLCAN capture/decoder/mining APIs remain receive-only and expose no transmit method. Capture markers are annotations, not commands.
+- Added the opaque `VerifiedCanCommand` / `VerifiedCanCommandProvider` contract. The command carries vehicle scope, definition revision, verification evidence and explicit operator-authorization reference, but no raw CAN ID/frame/payload. No production provider is implemented or enabled.
+- Automation rules continue to default to disabled and `READ_LOG_ANALYZE`; `WRITE_COMMAND` remains blocked by the evaluator even when a rule is manually marked enabled. A CAN mining candidate has no direct adapter to the executable semantic-signal/action path.
+- Tests cover read-only allowlist acceptance, rejection of write/control services and injection, provenance requirements for the opaque command type, and the automation write boundary.
+- Remaining gate: exact-SHA Android Core CI and CodeQL must pass. Any future provider requires its own independent review, authorization/expiry enforcement, bench validation and explicit hardware gate; no real-vehicle TX is introduced by this point.
 
 ### 43.5 Help and documentation validation
 

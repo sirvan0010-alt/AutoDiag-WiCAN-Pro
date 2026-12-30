@@ -31,15 +31,16 @@ class ReplayTransport(
         mutableState.value = ConnectionState.DISCONNECTED
     }
 
-    override suspend fun send(data: ByteArray): Result<Unit> {
+    override suspend fun sendDiagnosticRequest(request: ReadOnlyDiagnosticRequest): Result<Unit> {
         if (state != ConnectionState.CONNECTED) {
             return Result.failure(IllegalStateException("Replay transport is not connected"))
         }
+        val bytes = request.toWireBytes()
         if (cursor >= records.size) {
             return Result.failure(IllegalStateException("Replay exhausted; no TX record expected"))
         }
         val expected = records[cursor]
-        if (expected.direction != CaptureDirection.TX || !expected.payloadEquals(data)) {
+        if (expected.direction != CaptureDirection.TX || !expected.payloadEquals(bytes)) {
             return Result.failure(IllegalStateException("Replay TX mismatch at index $cursor"))
         }
         cursor++
@@ -56,7 +57,7 @@ class ReplayTransport(
         val old = mutableMetrics.value
         mutableMetrics.value = old.copy(
             txChunks = old.txChunks + 1,
-            txBytes = old.txBytes + data.size,
+            txBytes = old.txBytes + bytes.size,
             rxChunks = old.rxChunks + rxChunks,
             rxBytes = old.rxBytes + rxBytes,
             lastTxAtMs = now,

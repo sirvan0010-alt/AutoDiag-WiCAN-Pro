@@ -22,7 +22,7 @@ class SimulatorTransport : WiCanTransport {
 
     override suspend fun disconnect() { _state = ConnectionState.DISCONNECTED }
 
-    override suspend fun send(data: ByteArray): Result<Unit> {
+    override suspend fun sendDiagnosticRequest(request: com.autodiag.core.transport.ReadOnlyDiagnosticRequest): Result<Unit> {
         if (_state != ConnectionState.CONNECTED) {
             return Result.failure(IllegalStateException("Simulator není připojen."))
         }

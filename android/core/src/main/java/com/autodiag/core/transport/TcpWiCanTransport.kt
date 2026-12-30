@@ -54,16 +54,20 @@ class TcpWiCanTransport : WiCanTransport {
         _metrics.value = TransportMetrics()
     }
 
-    override suspend fun send(data: ByteArray): Result<Unit> = runCatching {
+    override suspend fun sendDiagnosticRequest(request: ReadOnlyDiagnosticRequest): Result<Unit> = runCatching {
+        check(activeConfig?.mode == TransportMode.ELM327) {
+            "Read-only ELM327 requests are disabled outside ELM327 transport mode"
+        }
+        val bytes = request.toWireBytes()
         val current = socket ?: error("WiCAN není připojen.")
         withContext(Dispatchers.IO) {
-            current.getOutputStream().write(data)
+            current.getOutputStream().write(bytes)
             current.getOutputStream().flush()
         }
         _metrics.update {
             it.copy(
                 txChunks = it.txChunks + 1,
-                txBytes = it.txBytes + data.size,
+                txBytes = it.txBytes + bytes.size,
                 lastTxAtMs = System.currentTimeMillis()
             )
         }

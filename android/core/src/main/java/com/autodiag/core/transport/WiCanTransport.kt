@@ -16,12 +16,16 @@ data class TransportConfig(
     val autoReconnect: Boolean = true
 )
 
+/**
+ * Live diagnostic transport. Its public write surface accepts only validated
+ * read-only ELM327 requests, never arbitrary bytes or raw CAN frames.
+ */
 interface WiCanTransport {
     val name: String
     val state: ConnectionState
     val metrics: StateFlow<TransportMetrics>
     suspend fun connect(config: TransportConfig): Result<Unit>
     suspend fun disconnect()
-    suspend fun send(data: ByteArray): Result<Unit>
+    suspend fun sendDiagnosticRequest(request: ReadOnlyDiagnosticRequest): Result<Unit>
     fun observeIncoming(): Flow<ByteArray>
 }
