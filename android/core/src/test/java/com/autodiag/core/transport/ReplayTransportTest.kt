@@ -26,6 +26,8 @@ class ReplayTransportTest {
         val job = launch { repeat(2) { values += transport.observeIncoming().first() } }
         yield()
         transport.sendDiagnosticRequest(ReadOnlyDiagnosticRequest.parse("010C"))
+        // Let the first() collector resubscribe before the second non-replayed emission.
+        yield()
         transport.sendDiagnosticRequest(ReadOnlyDiagnosticRequest.parse("010D"))
         job.join()
         assertArrayEquals("41 0C 1A F8\r>".toByteArray(), values[0])
