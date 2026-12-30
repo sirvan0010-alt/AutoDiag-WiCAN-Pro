@@ -23,6 +23,7 @@ class SlcanCaptureControllerTest {
         val controller = SlcanCaptureController(stream, CanCapture(clockNanos = { 1_000L }), backgroundScope)
 
         controller.start(nowNanos = 1_000L)
+        testScheduler.runCurrent()
         incoming.emit("t1232A55\r".toByteArray())
         testScheduler.advanceUntilIdle()
 
@@ -48,6 +49,7 @@ class SlcanCaptureControllerTest {
         )
 
         controller.start(nowNanos = now)
+        testScheduler.runCurrent()
         controller.pause()
         assertTrue(controller.isPaused)
         now = 1_100L
@@ -80,6 +82,7 @@ class SlcanCaptureControllerTest {
         )
 
         controller.start(nowNanos = now)
+        testScheduler.runCurrent()
         now = 1_100L
         val started = controller.markActionStarted("trial-1", "Pressed vehicle unlock")
         now = 1_200L
@@ -96,6 +99,28 @@ class SlcanCaptureControllerTest {
         assertEquals(200L, windows.event.endNanos)
         assertEquals(2, experiment.markers.size)
         stream.stop()
+    }
+
+
+    @Test
+    fun rejects_markers_while_capture_is_paused() = runTest {
+        val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
+        val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
+        val controller = SlcanCaptureController(stream, CanCapture(), backgroundScope)
+
+        controller.start(nowNanos = 1_000L)
+        testScheduler.runCurrent()
+        controller.pause()
+
+        try {
+            controller.markActionStarted("trial-1", "Unlock")
+            throw AssertionError("Expected paused marker rejection")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().contains("paused"))
+        } finally {
+            controller.stop()
+            stream.stop()
+        }
     }
 
     private class FakeTransport(private val incoming: Flow<ByteArray>) : WiCanTransport {
