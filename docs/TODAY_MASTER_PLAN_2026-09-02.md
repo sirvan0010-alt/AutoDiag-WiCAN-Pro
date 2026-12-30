@@ -1624,7 +1624,7 @@ The target example is a rear-button double press followed by a configurable 5/10
 
 ### 43.1 CI baseline reliability and efficient execution
 
-**Implementation status:** VERIFIED on commit `3d1be62757559de76e751af393b34adc67037064`; exact CI run `52755096592` and CodeQL run `52755096635` passed.
+**Implementation status:** VERIFIED. Core/app/simulator regression validation passed on code SHA `3d1be62757559de76e751af393b34adc67037064` (Android CI `52755096592`; CodeQL `52755096635`). Final workflow/delta-recovery validation passed on SHA `5e1c079b5103696290f7446feac4cf21b12318db` (Android CI `52756297248`; CodeQL `52756297476`).
 
 - Every PR targeting `main` and every push to `main` reaches the lightweight detector and stable `Android CI result` aggregator. Documentation-only changes do not trigger Android builds or Core tests.
 - Initial/reopened PRs compare base-to-head. On PR synchronize, the detector checks whether the previous PR head has a successful Android CI run. If yes, it compares only the new update; if the prior run is absent, failed or cancelled, it conservatively includes the prior unverified update window. If the previous SHA is unavailable, it falls back to the current head's parent. This avoids both repeated full-PR testing and silently losing changes from cancelled runs.
@@ -1638,6 +1638,7 @@ The target example is a rear-button double press followed by a configurable 5/10
 - CodeQL remains an independent security gate and is not path-selectively weakened. No security scanner, regression test or safety gate is removed.
 - The Feature Architect workflow's YAML block-scalar defect and ShellCheck findings were repaired; Actionlint now validates the complete workflow set.
 - Verified on SHA `3d1be62757559de76e751af393b34adc67037064`: Core regression tests (`SimulatorPathTest`, `VinAuditTest`) PASS; Android app debug build PASS; simulator compilation PASS; Actionlint PASS; `Android CI result` PASS; CodeQL PASS. The Core test job completed in 1m 41s.
+- Final workflow-only/documentation follow-up on SHA `5e1c079b5103696290f7446feac4cf21b12318db` changed only the Android CI workflow and this plan. The detector found the previous successful Android CI run and selected Actionlint plus the aggregator only; Core tests, app build and simulator compile were intentionally skipped. Actionlint, aggregator and CodeQL all passed. This verifies the fast path for small workflow/documentation updates.
 - The earlier 25-minute full-suite run was an over-selection caused by workflow paths being mapped to all Android jobs. It did not establish the entire 98-file Core suite as green. The affected regression cases discovered there were corrected and the directly relevant tests passed; this plan does not claim that the full suite was run.
 - Simulator/replay validation remains offline. No job connects to WiCAN hardware or sends CAN traffic to a vehicle.
 - One cohesive numbered point is one commit. Do not commit each minor edit; a failed gate blocks marking the point verified, not the next documentation update.
