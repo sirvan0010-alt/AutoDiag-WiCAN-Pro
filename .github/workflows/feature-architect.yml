@@ -24,6 +24,11 @@ jobs:
       - name: Collect repository signals
         id: signals
         run: |
+          set -euo pipefail
+          kotlin_java_count="$(find . -type f \( -name '*.kt' -o -name '*.java' \) ! -path '*/build/*' -print | wc -l)"
+          todo_count="$(grep -r -i -E -c 'TODO|FIXME|HACK' --include='*.kt' --include='*.java' --include='*.md' . 2>/dev/null | awk -F: '{ total += $NF } END { print total + 0 }' || true)"
+          workflow_count="$(find .github/workflows -maxdepth 1 -type f -print | wc -l)"
+          ai_docs="$(find . -maxdepth 1 -type f -name 'AI_*.md' -printf '%f\n' | sort)"
           {
             echo "### Repository snapshot"
             echo "- Branch: ${{ github.ref_name }}"
@@ -31,12 +36,16 @@ jobs:
             echo "- Focus: ${{ github.event.inputs.focus || 'scheduled/general' }}"
             echo ""
             echo "### Quick static signals"
-            echo "- Kotlin/Java sources: $(find . -name '*.kt' -o -name '*.java' | grep -v build | wc -l)"
-            echo "- TODO/FIXME: $(grep -r -i -E 'TODO|FIXME|HACK' --include='*.kt' --include='*.java' --include='*.md' . 2>/dev/null | wc -l || echo 0)"
-            echo "- Workflows: $(ls .github/workflows 2>/dev/null | wc -l)"
+            echo "- Kotlin/Java sources: $kotlin_java_count"
+            echo "- TODO/FIXME: $todo_count"
+            echo "- Workflows: $workflow_count"
             echo ""
             echo "### Existing AI / governance documents"
-            ls -1 AI_*.md 2>/dev/null || echo "(none)"
+            if [[ -n "$ai_docs" ]]; then
+              printf '%s\n' "$ai_docs"
+            else
+              echo "(none)"
+            fi
           } > /tmp/signals.md
           cat /tmp/signals.md
 

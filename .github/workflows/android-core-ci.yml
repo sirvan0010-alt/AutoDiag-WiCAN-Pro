@@ -79,8 +79,11 @@ jobs:
               if [[ "$PR_ACTION" == "synchronize" ]]; then
                 # A PR synchronize event represents an update to an existing branch.
                 # Prefer the event's previous SHA; fall back to the current head's first parent.
-                base="$PR_BEFORE_SHA"
-                if [[ -z "$base" || "$base" == "null" || "$base" =~ ^0+$ ]]; then
+                previous_head="$PR_BEFORE_SHA"
+                if [[ -n "$previous_head" && "$previous_head" != "null" ]] && git cat-file -e "${previous_head}^{commit}" 2>/dev/null; then
+                  # Include the previous update as well, so a cancelled in-flight run is not silently skipped.
+                  base="$(git rev-parse "${previous_head}^" 2>/dev/null || printf '%s' "$previous_head")"
+                else
                   base="$(git rev-parse "${head}^" 2>/dev/null || true)"
                 fi
               else

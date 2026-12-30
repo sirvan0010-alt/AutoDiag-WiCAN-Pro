@@ -1823,3 +1823,10 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - PR path detection now distinguishes initial/reopened PR validation from subsequent synchronize events. Initial/reopened PRs compare base-to-head; synchronize events compare the event's previous head SHA (or the current head's first parent when that value is unavailable) to the new head. This avoids re-running the entire historical PR diff after every small update.
 - The synchronize delta is deliberately conservative when no valid prior SHA is available; it falls back to the full validation path rather than silently skipping checks.
 - **Verification pending:** Actionlint must parse every workflow, the selected regression test classes must pass, and the Android app/simulator build jobs must finish on the current PR head.
+
+
+## CI follow-up — 2026-12-30 (lint and cancelled-run recovery)
+
+- Actionlint's first pass identified ShellCheck style findings in the Feature Architect signal-collection step after the YAML syntax issue was corrected. Replaced `grep | wc -l` and `ls | wc -l` patterns with count-safe `grep -c`/ `find` pipelines; the next Actionlint run must confirm the complete workflow set is clean.
+- On PR synchronize, the detector now starts from the first parent of the previous PR head (when that commit is available). This intentionally includes the previous update as well as the current update, so a new push does not silently omit code from a run cancelled by concurrency. Initial/reopened PRs still receive full base-to-head validation.
+- **Verification pending:** the exact PR head must pass targeted Core regression tests, app build, simulator compile, Actionlint and CodeQL.
