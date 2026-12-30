@@ -26,7 +26,7 @@ class SlcanCaptureControllerTest {
         controller.start(nowNanos = 1_000L)
         testScheduler.runCurrent()
         incoming.emit("t12322A55\r".toByteArray())
-        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
 
         val session = controller.stop()
         assertNotNull(session)
@@ -55,13 +55,13 @@ class SlcanCaptureControllerTest {
         assertTrue(controller.isPaused)
         now = 1_100L
         incoming.emit("t1231AA\r".toByteArray())
-        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
 
         controller.resume()
         assertFalse(controller.isPaused)
         now = 1_200L
         incoming.emit("t1231BB\r".toByteArray())
-        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
 
         val session = controller.stop()
         assertNotNull(session)

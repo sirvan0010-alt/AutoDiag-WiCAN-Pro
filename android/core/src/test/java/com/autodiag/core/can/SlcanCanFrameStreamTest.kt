@@ -27,7 +27,7 @@ class SlcanCanFrameStreamTest {
         testScheduler.runCurrent()
         assertEquals(1, incoming.subscriptionCount.value)
         incoming.emit("t12322A55\r".toByteArray())
-        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
         assertEquals(1, received.size)
         assertEquals(0x123L, received.single().id)
         assertTrue(errors.isEmpty())
@@ -43,7 +43,7 @@ class SlcanCanFrameStreamTest {
         val collector = backgroundScope.launch { bridge.errors.collect { errors += it } }
         testScheduler.runCurrent()
         incoming.emit("t1239\r".toByteArray())
-        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
         assertEquals(1, errors.size)
         collector.cancel()
         bridge.stop()
@@ -69,7 +69,7 @@ class SlcanCanFrameStreamTest {
         // The remainder from the old socket must not complete the old frame.
         incoming.emit("B5C\r".toByteArray())
         incoming.emit("t1241BB\r".toByteArray())
-        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
 
         assertEquals(1, received.size)
         assertEquals(0x124L, received.single().id)
@@ -94,7 +94,7 @@ class SlcanCanFrameStreamTest {
         transport.setSession(ConnectionState.CONNECTED, generation = 2L)
         testScheduler.runCurrent()
         incoming.emit("t1241BB\r".toByteArray())
-        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
 
         assertEquals(1, received.size)
         assertEquals(0x124L, received.single().id)
