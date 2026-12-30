@@ -126,7 +126,7 @@ class CanGoldenFixtureTest {
                 }
                 "post_window_exclusion" -> {
                     assertEquals(1, report.eventFrameCount)
-                    assertFalse(report.candidates.any { it.canId == 0x999L })
+                    assertFalse(report.candidates.any { it.canId == 0x699L })
                 }
                 "counter_checksum_noise" -> {
                     val candidate = report.candidates.single()
