@@ -1,6 +1,9 @@
 package com.autodiag.core.can.mining
 
 import com.autodiag.core.can.CanCaptureSession
+import com.autodiag.core.can.CanCaptureRecord
+import com.autodiag.core.can.CanFrame
+import com.autodiag.core.can.CanMiningDiff
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -75,6 +78,40 @@ class CanMiningExperimentTest {
                 CanMiningEventMarker("same", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 20L, "Done"),
             )
         )
+    }
+
+
+    @Test
+    fun event_windows_feed_existing_diff_engine_without_overlapping_frames() {
+        val session = CanCaptureSession(
+            startedAtNanos = 1_000L,
+            records = listOf(
+                CanCaptureRecord(110L, CanFrame(0x123L, byteArrayOf(0x00))),
+                CanCaptureRecord(150L, CanFrame(0x123L, byteArrayOf(0x00))),
+                CanCaptureRecord(210L, CanFrame(0x123L, byteArrayOf(0x01))),
+                CanCaptureRecord(250L, CanFrame(0x123L, byteArrayOf(0x01))),
+                CanCaptureRecord(320L, CanFrame(0x123L, byteArrayOf(0x01))),
+            ),
+        )
+        val experiment = CanMiningExperiment(
+            id = "exp-diff",
+            label = "Unlock observation",
+            capture = session,
+            markers = listOf(
+                CanMiningEventMarker("start", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 200L, "Unlock pressed"),
+                CanMiningEventMarker("done", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 300L, "Unlock completed"),
+            ),
+        )
+
+        val windows = requireNotNull(experiment.windowsFor("trial-1", 100L, 100L))
+        val baseline = requireNotNull(windows.baseline)
+        val report = CanMiningDiff.analyze(session, baseline, windows.event)
+
+        assertEquals(2, report.baselineFrameCount)
+        assertEquals(2, report.eventFrameCount)
+        assertEquals(0x123L, report.candidates.single().canId)
+        assertEquals(listOf(0), report.candidates.single().changedBytePositions)
+        assertEquals(listOf("01"), report.candidates.single().eventOnlyPayloads)
     }
 
     @Test
