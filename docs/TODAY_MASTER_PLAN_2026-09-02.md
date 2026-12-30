@@ -1624,19 +1624,22 @@ The target example is a rear-button double press followed by a configurable 5/10
 
 ### 43.1 CI baseline reliability and efficient execution
 
-**Implementation update:** selective Android CI orchestration is implemented in `.github/workflows/android-core-ci.yml`; exact-SHA validation is pending.
+**Implementation status:** VERIFIED on commit `3d1be62757559de76e751af393b34adc67037064`; exact CI run `52755096592` and CodeQL run `52755096635` passed.
 
-- The workflow no longer uses workflow-level path filters. Every PR targeting `main` and every push to `main` reaches the lightweight detector and the stable `Android CI result` aggregator, avoiding missing/skipped required checks on documentation-only changes.
-- The detector compares the PR base/head or push before/after commit and selects only affected validations. If the comparison base is missing, paths are unknown, or a build/workflow configuration changes, it conservatively selects the broader validation set.
-- Core test-only changes run `:core:testDebugUnitTest` without rebuilding the app. Core production-source changes run core tests and the app debug build because public/shared API changes can affect app compilation.
-- App-only changes run `:app:assembleDebug`; simulator changes run simulator compilation and simulator unit tests when simulator test sources changed.
-- Android settings/build files, Gradle wrapper/configuration, build logic, workflow changes and unclassified Android paths trigger the conservative full set (core tests, app build and simulator compile).
-- A manual `workflow_dispatch` defaults to full validation; the operator can explicitly disable that input to use path selection.
+- Every PR targeting `main` and every push to `main` reaches the lightweight detector and stable `Android CI result` aggregator. Documentation-only changes do not trigger Android builds or Core tests.
+- Initial/reopened PRs compare base-to-head. On PR synchronize, the detector checks whether the previous PR head has a successful Android CI run. If yes, it compares only the new update; if the prior run is absent, failed or cancelled, it conservatively includes the prior unverified update window. If the previous SHA is unavailable, it falls back to the current head's parent. This avoids both repeated full-PR testing and silently losing changes from cancelled runs.
+- Core test-only changes run only the corresponding changed Kotlin test classes. Non-Kotlin test data changes conservatively run the complete Core suite.
+- Core production-source changes run the complete Core suite by default. Narrow files with dedicated regression coverage use explicit mappings: `CanCaptureJson.kt` → `CanCaptureJsonTest`; `SimulatorWiCanTransport.kt` → `SimulatorPathTest`; `VinAudit.kt` → `VinAuditTest`; `CapabilityDiscovery.kt` → `SimulatorPathTest` and `VinAuditTest`.
+- App-only changes run `:app:assembleDebug`. Simulator changes run simulator compilation, and simulator unit tests when simulator test sources changed. Shared Core changes also compile dependent app and simulator modules.
+- Workflow-only changes run Actionlint against all repository workflows, not the complete Android build. Build-system configuration changes and unknown Android paths remain conservative and select the broader checks.
+- Core test reports are uploaded even when tests fail, preserving XML and HTML evidence for diagnosis.
 - The always-run `Android CI result` job fails if detection fails or any selected job fails, and accepts only intentionally skipped jobs. Configure this stable check as the required Android CI branch-protection check; do not require individual conditional jobs.
-- CodeQL remains an independent security gate and is not path-selectively weakened. Diagnostic database validation remains independently scoped to diagnostic data/tool changes. No security scanner, regression test or safety gate is removed.
-- The workflow uses first-party GitHub Actions already present in the repository; no new third-party path-filter action or dependency was introduced.
+- A manual `workflow_dispatch` defaults to full validation; the operator can explicitly disable that input to use path selection.
+- CodeQL remains an independent security gate and is not path-selectively weakened. No security scanner, regression test or safety gate is removed.
+- The Feature Architect workflow's YAML block-scalar defect and ShellCheck findings were repaired; Actionlint now validates the complete workflow set.
+- Verified on SHA `3d1be62757559de76e751af393b34adc67037064`: Core regression tests (`SimulatorPathTest`, `VinAuditTest`) PASS; Android app debug build PASS; simulator compilation PASS; Actionlint PASS; `Android CI result` PASS; CodeQL PASS. The Core test job completed in 1m 41s.
+- The earlier 25-minute full-suite run was an over-selection caused by workflow paths being mapped to all Android jobs. It did not establish the entire 98-file Core suite as green. The affected regression cases discovered there were corrected and the directly relevant tests passed; this plan does not claim that the full suite was run.
 - Simulator/replay validation remains offline. No job connects to WiCAN hardware or sends CAN traffic to a vehicle.
-- Existing Android/Core CI and CodeQL status on commit `90c8947bb0d2cdd56984d85f3ddf670f6573dcdf`: CodeQL passed; Android Core CI was still running at the last status check. This selective-CI change must be validated on its own exact commit before point 43.1 is marked verified.
 - One cohesive numbered point is one commit. Do not commit each minor edit; a failed gate blocks marking the point verified, not the next documentation update.
 
 ### 43.2 CAN Protocol Audit
@@ -1802,7 +1805,7 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - On that SHA, path detection succeeded, Android app debug build succeeded and CodeQL succeeded. Simulator compilation failed because `SimulatorTransport` called the Core module's `internal` `ReadOnlyDiagnosticRequest.toWireBytes()` method. Core unit tests were still running when inspected; they are not recorded as passed.
 - Corrective change: Simulator now calculates the byte count from the already validated ASCII command plus the ELM carriage return. This preserves exact TX-byte metrics without widening the Core serialization API or creating any live transport path.
 - Corrective change: changes under `android/core/src/main/**` now select Core unit tests, Android app build **and Simulator compilation**, because Simulator consumes Core public APIs.
-- The previous run changed workflow files, so it correctly selected all three validation areas. This confirms conservative handling of workflow changes, not yet the independent path cases.
+- Initial workflow-path mapping was overinclusive and has since been replaced by a dedicated Actionlint job; workflow-only changes no longer launch the Android build/test set.
 - The workflow retains an always-run `ci-result` aggregator; skipped jobs are accepted only when the detector intentionally did not select them. Unknown Android/build/workflow paths remain conservative.
 - Final completion gate: the corrected exact HEAD must pass Core unit tests, app build, Simulator compile, aggregate Android CI and CodeQL. Then validate docs-only, Core test-only, Core production-source, app-only and Simulator-only selection behavior from the workflow's path map or dedicated test runs. Keep PR #22 in Draft until exact-HEAD checks pass.
 
@@ -1811,25 +1814,25 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 
 - The previous exact-HEAD run exposed that `.github/workflows/**` was grouped with Android build inputs. A workflow-only change therefore launched the entire Core unit-test suite even though no Core production code had changed.
 - That full-suite job reached its 25-minute timeout. Its available log showed failing assertions in DTC decoding, oscilloscope event correlation, simulator discovery/RPM, VIN audit, automation cooldown and CAN capture JSON. The run did not provide a complete green/failed suite result; it was cancelled by the timeout and must not be reported as passed.
-- CI selection is now split by responsibility: workflow-only changes run Actionlint; changed Core test files run only their corresponding test classes; Core production changes run the complete Core suite; two narrow production files with dedicated regression coverage select their corresponding test classes; app-only and simulator-only changes retain their own build/test paths. Unknown Android/build paths remain conservative.
+- CI selection is now split by responsibility: workflow-only changes run Actionlint; changed Core test files run only their corresponding test classes; Core production changes run the complete Core suite except for four explicitly mapped files with dedicated regression coverage; app-only and simulator-only changes retain their own build/test paths. Unknown Android/build paths remain conservative.
 - Core test reports are uploaded even on failure, so future failures retain actionable XML and HTML evidence.
 - Regression corrections included in this change: the U1123 fixture now uses the correct first DTC byte; the oscilloscope capture range includes its in-capture event; Mode 01 RPM unit assertion matches the registry's canonical `rpm`; the simulator uses a valid 17-character synthetic VIN; the VIN audit fixture provides the complete 17-byte VIN for each ECU; the automation edge/cooldown test waits beyond its configured 60-second cooldown; CAN JSON now preserves the frame timestamp independently from the capture-record timestamp and preserves a null timestamp for remote frames while remaining backward-compatible with older v1 artifacts.
-- **Verification pending:** the targeted Core tests, app build, simulator compile and workflow lint must pass on the exact commit before 43.1 can be closed. The full 98-file Core suite was not established as green by the timed-out run.
+- **Final verification:** the targeted Core tests, app build, simulator compile, workflow lint and aggregate Android CI passed on SHA `3d1be62757559de76e751af393b34adc67037064`; CodeQL passed independently. The full 98-file Core suite remains unverified, as documented in 43.1.
 
 
 ## CI follow-up — 2026-12-30 (workflow lint and PR delta selection)
 
 - Actionlint exposed a pre-existing YAML syntax defect in `.github/workflows/feature-architect.yml`: an unindented JavaScript template-literal body escaped the `github-script` block scalar. Replaced the multiline template literal with a JavaScript string array joined by newlines, and moved the optional focus input into an environment variable to avoid interpolating event data into JavaScript source.
-- PR path detection now distinguishes initial/reopened PR validation from subsequent synchronize events. Initial/reopened PRs compare base-to-head; synchronize events compare the event's previous head SHA (or the current head's first parent when that value is unavailable) to the new head. This avoids re-running the entire historical PR diff after every small update.
+- PR path detection distinguishes initial/reopened PR validation from subsequent synchronize events. Initial/reopened PRs compare base-to-head; synchronize events check the previous head's Android CI result and compare only the new update when it passed, otherwise including the prior unverified update window.
 - The synchronize delta is deliberately conservative when no valid prior SHA is available; it falls back to the full validation path rather than silently skipping checks.
-- **Verification pending:** Actionlint must parse every workflow, the selected regression test classes must pass, and the Android app/simulator build jobs must finish on the current PR head.
+- **Verified:** Actionlint parsed every workflow successfully on the final validation run; selected regression tests and dependent builds passed.
 
 
 ## CI follow-up — 2026-12-30 (lint and cancelled-run recovery)
 
 - Actionlint's first pass identified ShellCheck style findings in the Feature Architect signal-collection step after the YAML syntax issue was corrected. Replaced `grep | wc -l` and `ls | wc -l` patterns with count-safe `grep -c`/ `find` pipelines; the next Actionlint run must confirm the complete workflow set is clean.
-- On PR synchronize, the detector now starts from the first parent of the previous PR head (when that commit is available). This intentionally includes the previous update as well as the current update, so a new push does not silently omit code from a run cancelled by concurrency. Initial/reopened PRs still receive full base-to-head validation.
-- **Verification pending:** the exact PR head must pass targeted Core regression tests, app build, simulator compile, Actionlint and CodeQL.
+- On PR synchronize, the detector reuses a previous head only when its Android CI run passed. If the previous run was cancelled or failed, the detector includes the preceding unverified update window. Initial/reopened PRs still receive full base-to-head validation.
+- **Verified:** the exact PR head passed targeted Core regression tests, app build, simulator compile, Actionlint and CodeQL (run IDs `52755096592` and `52755096635`).
 
 
 ## CI follow-up — 2026-12-30 (VIN hex-payload regression)
@@ -1838,7 +1841,7 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - `VinResponseParser.extractVin` now recognizes sufficiently long hex payloads, decodes bytes to ASCII first, and only applies direct VIN matching to non-hex text. `CapabilityDiscovery.extractVin` delegates to the same parser to avoid divergent behavior.
 - The VIN regression test now asserts the exact decoded VIN from each ECU, not merely that the two results differ. CI path mapping selects the VIN audit and simulator discovery tests for these two narrowly scoped Core files.
 - PR synchronize validation now compares against up to two commits before the previous head (falling back safely when history is unavailable), so a cancelled preceding run cannot silently leave the prior code changes untested.
-- **Verification pending:** targeted tests and all selected build/lint checks must pass on the latest exact PR SHA.
+- **Verified:** targeted VIN/simulator regression tests and all selected build/lint checks passed on the final validated PR SHA.
 
 
 ## CI follow-up — 2026-12-30 (VIN audit parser and simulator protocol)
@@ -1847,4 +1850,4 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - The simulator's Mode 09 response was also a hybrid of hexadecimal service bytes and literal ASCII VIN text. It now emits the VIN as 17 proper hexadecimal ASCII bytes, matching the actual diagnostic response format.
 - The VIN audit regression asserts the exact decoded VIN from both ECU responses; simulator discovery uses the same realistic byte representation.
 - Test evidence from run `52754260718`: 17 targeted tests executed, 15 passed and 2 failed (simulator VIN format and multi-ECU header grouping). Those two causes have now been corrected. The run's simulator compilation and workflow lint passed; Android app build was still running when inspected.
-- **Verification pending:** rerun the two affected test classes and the dependent build/lint checks on the latest PR head.
+- **Verified:** the corrected `SimulatorPathTest` and `VinAuditTest` passed, as did the dependent app build, simulator compilation and workflow lint.

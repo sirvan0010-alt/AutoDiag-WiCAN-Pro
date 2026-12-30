@@ -16,6 +16,7 @@ on:
         default: true
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -52,6 +53,8 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_ACTION: ${{ github.event.action || '' }}
           PR_BEFORE_SHA: ${{ github.event.before }}
+          PR_NUMBER: ${{ github.event.pull_request.number || 0 }}
+          GH_TOKEN: ${{ github.token }}
           FULL_VALIDATION: ${{ inputs.full_validation }}
         shell: bash
         run: |
@@ -81,9 +84,29 @@ jobs:
                 # Prefer the event's previous SHA; fall back to the current head's first parent.
                 previous_head="$PR_BEFORE_SHA"
                 if [[ -n "$previous_head" && "$previous_head" != "null" ]] && git cat-file -e "${previous_head}^{commit}" 2>/dev/null; then
-                  # Include the previous update as well, so a cancelled in-flight run is not silently skipped.
-                  # Cover the previous update and one earlier commit to recover cancelled runs safely.
-                  base="$(git rev-parse "${previous_head}~2" 2>/dev/null || git rev-parse "${previous_head}^" 2>/dev/null || printf '%s' "$previous_head")"
+                  previous_success=""
+                  if [[ -n "$GH_TOKEN" && "$PR_NUMBER" != "0" ]]; then
+                    runs_json="$(curl -fsSL --max-time 15 \
+                      -H "Authorization: Bearer $GH_TOKEN" \
+                      -H "Accept: application/vnd.github+json" \
+                      "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/android-core-ci.yml/runs?event=pull_request&per_page=100" || true)"
+                    if [[ -n "$runs_json" ]]; then
+                      previous_success="$(jq -r --arg sha "$previous_head" --argjson pr "$PR_NUMBER" '
+                        [.workflow_runs[]?
+                         | select(.head_sha == $sha and .conclusion == "success")
+                         | select(any(.pull_requests[]?; .number == $pr))][0].head_sha // empty
+                      ' <<< "$runs_json")"
+                    fi
+                  fi
+
+                  if [[ "$previous_success" == "$previous_head" ]]; then
+                    base="$previous_head"
+                    echo "Previous PR head passed Android CI; checking only the new update."
+                  else
+                    # Include the previous update window when its CI was absent, failed or cancelled.
+                    base="$(git rev-parse "${previous_head}~2" 2>/dev/null || git rev-parse "${previous_head}^" 2>/dev/null || printf '%s' "$previous_head")"
+                    echo "Previous PR head has no successful Android CI; including its unverified changes."
+                  fi
                 else
                   base="$(git rev-parse "${head}^" 2>/dev/null || true)"
                 fi
