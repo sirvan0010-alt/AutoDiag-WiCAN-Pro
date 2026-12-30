@@ -1,0 +1,14 @@
+# CAN golden fixture v1
+# name|slcan|expected-kind|id-hex|dlc|payload-hex
+standard_data|t7E84010C1AF8|DATA|7E8|4|410C1AF8
+extended_data|T18DAF1102A0102|EXTENDED|18DAF110|2|0102
+standard_remote|r7E88|REMOTE|7E8|8|
+extended_remote|R18DAF1100|EXTENDED_REMOTE|18DAF110|0|
+zero_length_data|t1230|DATA|123|0|
+invalid_type|x1230|INVALID|0|0|
+invalid_standard_id|t8000|INVALID|0|0|
+invalid_extended_id|T2000000000|INVALID|0|0|
+invalid_dlc|t1239|INVALID|0|0|
+short_payload|t1232AA|INVALID|0|0|
+extra_payload|t1231AABB|INVALID|0|0|
+malformed_hex|t12G1AA|INVALID|0|0|

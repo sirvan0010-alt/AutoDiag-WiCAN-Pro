@@ -1650,7 +1650,16 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.3 CAN Test Lab and golden fixtures
 
-Maintain deterministic, versioned fixtures for known-good SLCAN/CAN traffic and malformed cases. Test baseline/event/post windows, changed IDs/bytes/bits, periodic/event/mixed traffic, counter/checksum noise, sparse frames, dropped frames, buffer overflow, repeatability, negative controls, export/import and migration. Every golden result must identify its fixture revision and expected output.
+**Implementation status:** deterministic protocol fixture corpus and golden regression tests added; exact-SHA CI verification pending.
+
+- Store versioned, human-readable fixtures under `android/core/src/test/resources/can-fixtures/`; fixtures are test-only and never enter a live transport.
+- The SLCAN golden corpus covers standard and extended data frames, standard and extended remote frames, zero-length payloads, malformed/unsupported frame types, invalid identifiers/DLC and payload-length mismatches.
+- Golden tests verify decoded frame type, identifier, DLC, payload, encode/decode round trips and rejection of malformed records. Expected results are explicit in the fixture rows rather than inferred from the implementation under test.
+- A capture-v1 compatibility fixture verifies that historical remote-frame JSON without the later optional `remoteDlc` field remains readable and maps the unknowable legacy DLC to 0.
+- The fixture test also checks deterministic CSV export and offline mining outcomes for event-only identifiers, changed payload bytes, an identical-payload negative control and post-window exclusion. Existing focused tests remain responsible for timestamp ordering, reconnect reset, fragmentation, CRLF and oversized-line behavior.
+- Every fixture corpus change must update its `README`/revision metadata and expected output in the same cohesive change. Do not use real-vehicle captures as golden truth unless their provenance, vehicle scope and consent are recorded.
+- Fixtures are passive evidence only: no replay-to-vehicle, CAN TX, inferred command or action trigger is permitted.
+- Implementation covers the initial protocol/capture fixture set and core mining-diff golden cases; exact-SHA Android Core CI and CodeQL remain the verification gate. Counter/checksum noise, sparse/dropped traffic, buffer overflow and broader repeatability cases remain identified extensions and must be covered before this point is marked fully closed.
 
 ### 43.4 Safety architecture gate
 

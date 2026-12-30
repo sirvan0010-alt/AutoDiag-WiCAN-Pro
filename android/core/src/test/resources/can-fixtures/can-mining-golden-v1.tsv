@@ -1,0 +1,13 @@
+# CAN mining golden fixture v1
+# scenario|phase|timestamp_nanos|can_id_hex|payload_hex
+event_only_identifier|BASELINE|10|100|01
+event_only_identifier|BASELINE|20|100|01
+event_only_identifier|EVENT|110|200|A55A
+changed_payload_byte|BASELINE|10|123|0010
+changed_payload_byte|BASELINE|20|123|0010
+changed_payload_byte|EVENT|110|123|0110
+negative_control_identical_payload|BASELINE|10|123|00
+negative_control_identical_payload|EVENT|110|123|00
+post_window_exclusion|BASELINE|10|100|01
+post_window_exclusion|EVENT|110|100|01
+post_window_exclusion|POST|210|999|FF
