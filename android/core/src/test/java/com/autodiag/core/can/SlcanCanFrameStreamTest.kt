@@ -19,7 +19,7 @@ import org.junit.Test
 class SlcanCanFrameStreamTest {
     @Test fun publishesDecodedFramesFromTransportChunks() = runTest {
         val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
-        val bridge = SlcanCanFrameStream(FakeTransport(incoming), this)
+        val bridge = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
         val received = mutableListOf<CanFrame>()
         val errors = mutableListOf<SlcanParser.Event.Error>()
         val collector = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { bridge.frames.collect { received += it } }
@@ -38,7 +38,7 @@ class SlcanCanFrameStreamTest {
 
     @Test fun malformedInputIsVisibleThroughErrorFlow() = runTest {
         val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
-        val bridge = SlcanCanFrameStream(FakeTransport(incoming), this)
+        val bridge = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
         val errors = mutableListOf<SlcanParser.Event.Error>()
         val collector = backgroundScope.launch { bridge.errors.collect { errors += it } }
         testScheduler.runCurrent()
