@@ -3,6 +3,7 @@ package com.autodiag.core.can
 import com.autodiag.core.can.mining.CanMiningEventMarker
 import com.autodiag.core.can.mining.CanMiningExperiment
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -41,7 +42,7 @@ class SlcanCaptureController(
             markers.clear()
             nextMarkerId = 1L
         }
-        recordingJob = scope.launch {
+        recordingJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             stream.frames.collect { frame ->
                 synchronized(lock) {
                     if (!paused) capture.record(frame, clockNanos())

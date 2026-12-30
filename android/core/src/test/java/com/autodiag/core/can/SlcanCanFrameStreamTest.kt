@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -21,8 +22,8 @@ class SlcanCanFrameStreamTest {
         val bridge = SlcanCanFrameStream(FakeTransport(incoming), this)
         val received = mutableListOf<CanFrame>()
         val errors = mutableListOf<SlcanParser.Event.Error>()
-        val collector = backgroundScope.launch { bridge.frames.collect { received += it } }
-        val errorCollector = backgroundScope.launch { bridge.errors.collect { errors += it } }
+        val collector = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { bridge.frames.collect { received += it } }
+        val errorCollector = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { bridge.errors.collect { errors += it } }
         testScheduler.runCurrent()
         assertEquals(1, incoming.subscriptionCount.value)
         incoming.emit("t12322A55\r".toByteArray())

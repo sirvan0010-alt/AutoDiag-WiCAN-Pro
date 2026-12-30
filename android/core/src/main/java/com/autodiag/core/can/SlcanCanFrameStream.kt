@@ -27,7 +27,6 @@ class SlcanCanFrameStream(
         var incomingJob: Job? = null
         try {
             transport.connectionSession.collect { session ->
-                System.err.println("SLCAN_DEBUG session=$session")
                 // Join the previous reader before touching the decoder. The generation
                 // changes even when StateFlow conflates intermediate reconnect states.
                 incomingJob?.cancelAndJoin()
@@ -37,12 +36,9 @@ class SlcanCanFrameStream(
                 if (session.state == ConnectionState.CONNECTED) {
                     incomingJob = launch(start = CoroutineStart.UNDISPATCHED) {
                         try {
-                            System.err.println("SLCAN_DEBUG incoming subscribed")
                             transport.observeIncoming().collect { chunk ->
-                                System.err.println("SLCAN_DEBUG chunk=" + chunk.toString(Charsets.US_ASCII) + " frameSubscribers=" + _frames.subscriptionCount.value + " errorSubscribers=" + _errors.subscriptionCount.value)
                                 val timestamp = System.nanoTime()
                                 val events = decoder.acceptEvents(chunk.toString(Charsets.US_ASCII), timestamp)
-                                System.err.println("SLCAN_DEBUG events=" + events)
                                 events.forEach { event ->
                                     when (event) {
                                         is SlcanParser.Event.Frame -> _frames.emit(event.frame)
