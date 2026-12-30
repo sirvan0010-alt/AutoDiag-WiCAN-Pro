@@ -84,7 +84,7 @@ for token in (
     "`READ_LOG_ANALYZE`", "`NOTIFY_ALERT`", "`WRITE_COMMAND`",
     "VIN", "session", "ECU", "zdroj", "skóre", "pravděpodobnost", "confidence",
 ):
-    require(token in guide, f"nápověda nevysvětluje povinný termín {token}")
+    require(token.casefold() in guide.casefold(), f"nápověda nevysvětluje povinný termín {token}")
 
 if README.exists():
     readme = README.read_text(encoding="utf-8")

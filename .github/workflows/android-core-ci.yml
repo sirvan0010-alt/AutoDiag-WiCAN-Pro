@@ -142,6 +142,8 @@ jobs:
               while IFS= read -r file; do
                 [[ -z "$file" ]] && continue
 
+                # Narrow path rules intentionally precede broad fallbacks below.
+                # shellcheck disable=SC2221,SC2222
                 case "$file" in
                   android/core/src/test/resources/can-fixtures/*)
                     # Fixture/resource changes are exercised by the golden fixture test,
@@ -230,6 +232,7 @@ jobs:
                     ;;
                   android/app/*)
                     app_build=true
+                    docs_check=true
                     ;;
                   android/settings.gradle.kts|android/build.gradle.kts|android/gradle.properties|android/gradle/*|android/gradlew|android/gradlew.bat|gradle/*|buildSrc/*|build-logic/*)
                     core_tests=true
@@ -240,7 +243,7 @@ jobs:
                   .github/workflows/*)
                     workflow_check=true
                     ;;
-                  README.md|help_content_schema.md|docs/*|.github/scripts/validate_help_docs.py|android/app/src/main/java/com/autodiag/wican/ui/components/InfoTooltip.kt|android/app/src/main/java/com/autodiag/wican/ui/components/DiagnosticHelp.kt|android/app/src/main/java/com/autodiag/wican/LiveDataScreen.kt|android/app/src/main/java/com/autodiag/wican/RawCanMonitorScreen.kt)
+                  README.md|help_content_schema.md|docs/*|.github/scripts/validate_help_docs.py)
                     docs_check=true
                     ;;
                   android/*)
