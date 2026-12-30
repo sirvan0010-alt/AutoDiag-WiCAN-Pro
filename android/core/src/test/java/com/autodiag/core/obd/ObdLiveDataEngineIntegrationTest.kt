@@ -31,7 +31,7 @@ class ObdLiveDataEngineIntegrationTest {
 
         assertEquals(0x0C, sample.pid)
         assertEquals(1726.0, sample.value)
-        assertEquals("ot/min", sample.unit)
+        assertEquals("rpm", sample.unit)
         assertEquals(ObdLiveDataEngine.State.LIVE, sample.state)
         assertEquals("41 0C 1A F8", sample.rawHex)
         assertNull(sample.error)
