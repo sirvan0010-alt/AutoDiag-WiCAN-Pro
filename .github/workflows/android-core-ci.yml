@@ -161,7 +161,7 @@ jobs:
                     ;;
                   android/core/src/main/java/com/autodiag/core/transport/WiCanTransport.kt)
                     core_tests=true
-                    core_test_classes+=" com.autodiag.core.can.SlcanCanFrameStreamTest com.autodiag.core.can.SlcanCaptureControllerTest com.autodiag.core.transport.TcpWiCanTransportTest com.autodiag.core.transport.ReplayTransportTest"
+                    core_test_classes+=" com.autodiag.core.can.SlcanCanFrameStreamTest com.autodiag.core.can.SlcanCaptureControllerTest com.autodiag.core.obd.Elm327SessionSafetyTest com.autodiag.core.transport.TcpWiCanTransportTest com.autodiag.core.transport.ReplayTransportTest"
                     app_build=true
                     simulator_check=true
                     ;;

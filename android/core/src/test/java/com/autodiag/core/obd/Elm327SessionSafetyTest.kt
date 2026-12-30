@@ -3,6 +3,7 @@ package com.autodiag.core.obd
 import com.autodiag.core.transport.ConnectionState
 import com.autodiag.core.transport.ReadOnlyDiagnosticRequest
 import com.autodiag.core.transport.TransportConfig
+import com.autodiag.core.transport.TransportConnectionSession
 import com.autodiag.core.transport.TransportMetrics
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,8 @@ class Elm327SessionSafetyTest {
         private val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
         override val name = "recording"
         override val state = ConnectionState.CONNECTED
+        override val connectionSession: StateFlow<TransportConnectionSession> =
+            MutableStateFlow(TransportConnectionSession(ConnectionState.CONNECTED, 1L))
         override val metrics: StateFlow<TransportMetrics> = MutableStateFlow(TransportMetrics())
         var sentRequests = 0
 
