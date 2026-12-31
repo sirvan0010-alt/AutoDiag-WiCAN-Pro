@@ -47,6 +47,8 @@ data class CanMiningDiffReport(
 )
 
 /**
+ * CL-003 differential analysis for passive CAN Learning evidence.
+ *
  * Deterministic, offline-only baseline/event comparison. This class has no transport or TX API.
  * It finds candidates for inspection; it does not identify a signal's meaning or prove causation.
  */

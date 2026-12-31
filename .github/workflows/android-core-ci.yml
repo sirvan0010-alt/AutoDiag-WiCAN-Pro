@@ -479,6 +479,9 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE_SHA: ${{ github.event.before }}
           AFTER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BEFORE_SHA: ${{ github.event.before }}
+          PR_NUMBER: ${{ github.event.pull_request.number || 0 }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -490,11 +493,25 @@ jobs:
           if [[ "$KTLINT_EVENT" == "pull_request" ]]; then
             head="$PR_HEAD_SHA"
             if [[ "$KTLINT_PR_ACTION" == "synchronize" ]]; then
-              # Lint only the Kotlin files changed by this new PR-head commit.
-              # Opening/reopening a PR still validates the complete base-to-head change.
-              base="$(git rev-parse "${head}^" 2>/dev/null || true)"
-              if [[ -z "$base" ]]; then
-                base="$PR_BASE_SHA"
+              previous_head="$PR_BEFORE_SHA"
+              previous_success=""
+              if [[ -n "$GH_TOKEN" && "$PR_NUMBER" != "0" ]]; then
+                runs_json="$(curl -fsSL --max-time 15 \
+                  -H "Authorization: Bearer $GH_TOKEN" \
+                  -H "Accept: application/vnd.github+json" \
+                  "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/android-core-ci.yml/runs?event=pull_request&per_page=100" || true)"
+                if [[ -n "$runs_json" ]]; then
+                  previous_success="$(jq -r --arg sha "$previous_head" --argjson pr "$PR_NUMBER" '
+                    [.workflow_runs[]?
+                     | select(.head_sha == $sha and .conclusion == "success")
+                     | select(any(.pull_requests[]?; .number == $pr))][0].head_sha // empty
+                  ' <<< "$runs_json")"
+                fi
+              fi
+              if [[ "$previous_success" == "$previous_head" ]]; then
+                base="$previous_head"
+              else
+                base="$(git rev-parse "${previous_head}~2" 2>/dev/null || git rev-parse "${previous_head}^" 2>/dev/null || printf '%s' "$previous_head")"
               fi
             else
               base="$PR_BASE_SHA"
