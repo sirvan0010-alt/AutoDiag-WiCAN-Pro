@@ -1740,7 +1740,17 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 - Command policy gate: require explicit opt-in and action-specific confirmation, exact vehicle/build scope, current preconditions, runtime authorization/expiry, bounded rate/burst, one-shot/idempotency, timeout/cancel, read-back and audit. Deny stale, unknown, unverified or out-of-scope commands. Never blind-retry an uncertain result.
 - Physical vehicle gate: after bench success, run only an explicitly approved, reversible, low-risk action with the vehicle stationary and under direct operator supervision. Confirm pre-state, command result and independent read-back; stop on unexpected response, bus errors or loss of communication. Expand the action catalogue only after each action has its own evidence and review. A real-vehicle write must never be the first test.
 - Completion evidence: attach exact hardware/firmware/vehicle scope, test protocol, command-definition revision, authorization evidence, before/after state, read-back, capture/log hashes, result and reviewer. Redact credentials and unrelated personal data.
-- **Current status:** design clarified; physical RX/TX validation and production provider implementation remain open. Do not mark 43.8 complete based on simulator tests or documentation alone.
+- **Current status:** the protocol-level SLCAN TX session foundation is implemented; TCP/bench integration, production semantic-command provider, physical RX/TX validation and vehicle evidence remain open. Do not mark 43.8 complete based on unit tests or documentation alone.
+
+#### 43.8.1 SLCAN TX protocol/session foundation
+
+**Implementation status:** Implemented; exact-HEAD CI verification pending.
+
+- Inspected upstream WiCAN firmware source at `b44b3998f4ebf7c4b4eeb8ad12df75738de67c10` and recorded the CR-terminated SLCAN command/acknowledgement behavior, including the distinction between normal open (`O`) and listen-only (`L`).
+- Added an internal, transport-agnostic session state machine that requires acknowledged open before a frame, serializes operations, rejects remote frames, faults closed on uncertain ACK and never blindly retries.
+- Added deterministic tests for command order, rejected operations, failed open, uncertain ACK and explicit disconnect recovery.
+- Added `docs/reference/WICAN_SLCAN_TX_PROTOCOL.md`. The upstream source is treated as a protocol reference only; firmware 4.52 stable and 6.0 beta compatibility are not assumed identical.
+- Scope: fake-channel unit tests only. No TCP adapter, production command provider, Tesla command definition, live CAN transmission or physical hardware validation is claimed.
 
 ### 43.9 Scheduled audit
 
