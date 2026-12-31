@@ -10,9 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CanMiningExperimentTest {
-    private fun experiment(
-        markers: List<CanMiningEventMarker>,
-    ) = CanMiningExperiment(
+    private fun experiment(markers: List<CanMiningEventMarker>) =
+        CanMiningExperiment(
         id = "exp-1",
         label = "Manual unlock observation",
         capture = CanCaptureSession(
@@ -24,7 +23,8 @@ class CanMiningExperimentTest {
 
     @Test
     fun creates_non_overlapping_baseline_event_and_post_windows() {
-        val result = experiment(
+        val result =
+            experiment(
             listOf(
                 CanMiningEventMarker(
                     "start",
@@ -60,7 +60,8 @@ class CanMiningExperimentTest {
 
     @Test
     fun missing_completion_marker_keeps_trial_incomplete() {
-        val result = experiment(
+        val result =
+            experiment(
             listOf(
                 CanMiningEventMarker(
                     "start",
@@ -77,7 +78,8 @@ class CanMiningExperimentTest {
 
     @Test
     fun start_at_capture_origin_has_no_baseline_window() {
-        val result = experiment(
+        val result =
+            experiment(
             listOf(
                 CanMiningEventMarker(
                     "start",
@@ -147,9 +149,11 @@ class CanMiningExperimentTest {
 
     @Test
     fun event_windows_feed_existing_diff_engine_without_overlapping_frames() {
-        val session = CanCaptureSession(
+        val session =
+            CanCaptureSession(
             startedAtNanos = 1_000L,
-            records = listOf(
+            records =
+                listOf(
                 CanCaptureRecord(110L, CanFrame(0x123L, byteArrayOf(0x00))),
                 CanCaptureRecord(150L, CanFrame(0x123L, byteArrayOf(0x00))),
                 CanCaptureRecord(210L, CanFrame(0x123L, byteArrayOf(0x01))),
@@ -157,11 +161,13 @@ class CanMiningExperimentTest {
                 CanCaptureRecord(320L, CanFrame(0x123L, byteArrayOf(0x01))),
             ),
         )
-        val experiment = CanMiningExperiment(
+        val experiment =
+            CanMiningExperiment(
             id = "exp-diff",
             label = "Unlock observation",
             capture = session,
-            markers = listOf(
+            markers =
+                listOf(
                 CanMiningEventMarker(
                     "start",
                     "trial-1",
@@ -192,7 +198,8 @@ class CanMiningExperimentTest {
 
     @Test
     fun completed_trials_are_returned_in_start_order_and_incomplete_trials_are_omitted() {
-        val result = experiment(
+        val result =
+            experiment(
             listOf(
                 CanMiningEventMarker(
                     "second-start",
@@ -242,7 +249,8 @@ class CanMiningExperimentTest {
 
     @Test
     fun note_markers_do_not_change_trial_boundaries() {
-        val result = experiment(
+        val result =
+            experiment(
             listOf(
                 CanMiningEventMarker(
                     "note",
