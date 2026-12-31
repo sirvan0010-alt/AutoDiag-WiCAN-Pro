@@ -53,7 +53,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BEFORE_SHA: ${{ github.event.before }}
-          AFTER_SHA: ${{ github.sha }}
+          AFTER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_ACTION: ${{ github.event.action || '' }}
@@ -345,7 +345,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: core-unit-test-reports-${{ github.sha }}-${{ github.run_id }}
+          name: core-unit-test-reports-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
           path: |
             android/core/build/reports/tests/testDebugUnitTest/
             android/core/build/test-results/testDebugUnitTest/
@@ -381,7 +381,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: android-debug-apk-${{ github.sha }}-${{ github.run_id }}
+          name: android-debug-apk-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: ignore
           retention-days: 7
@@ -418,7 +418,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: simulator-test-reports-${{ github.sha }}-${{ github.run_id }}
+          name: simulator-test-reports-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
           path: |
             android/simulator/build/reports/tests/testDebugUnitTest/
             android/simulator/build/test-results/testDebugUnitTest/
@@ -452,7 +452,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE_SHA: ${{ github.event.before }}
-          AFTER_SHA: ${{ github.sha }}
+          AFTER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -488,7 +488,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: ktlint-report-${{ github.sha }}-${{ github.run_id }}
+          name: ktlint-report-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
           path: ktlint-report.txt
           if-no-files-found: ignore
           retention-days: 7
@@ -515,7 +515,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: actionlint-report-${{ github.sha }}-${{ github.run_id }}
+          name: actionlint-report-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
           path: actionlint-report.txt
           if-no-files-found: ignore
           retention-days: 7
@@ -592,6 +592,7 @@ jobs:
           CORE_TEST_ALL: ${{ needs.detect.outputs.core_test_all }}
           CORE_TEST_CLASSES: ${{ needs.detect.outputs.core_test_classes }}
           SELECTED_REASON: ${{ needs.detect.outputs.reason }}
+          EVIDENCE_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -611,7 +612,7 @@ jobs:
           data = {
               "schema_version": 1,
               "repository": os.environ["GITHUB_REPOSITORY"],
-              "commit_sha": os.environ["GITHUB_SHA"],
+              "commit_sha": os.environ["EVIDENCE_COMMIT_SHA"],
               "workflow": os.environ["GITHUB_WORKFLOW"],
               "workflow_run_id": os.environ["GITHUB_RUN_ID"],
               "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
@@ -650,7 +651,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: ci-evidence-${{ github.sha }}-${{ github.run_id }}
+          name: ci-evidence-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
           path: ci-evidence/
           if-no-files-found: error
           retention-days: 30

@@ -51,7 +51,7 @@ def render_report(root: Path) -> tuple[str, int]:
     lines = [
         "# Weekly project health audit", "",
         f"- Result: **{'FAIL' if errors else 'PASS'}**",
-        f"- Repository revision: {os.environ.get('GITHUB_SHA', 'local/unavailable')}",
+        f"- Repository revision: {os.environ.get('AUDIT_COMMIT_SHA', os.environ.get('GITHUB_SHA', 'local/unavailable'))}",
         f"- Workflow run: {os.environ.get('GITHUB_RUN_ID', 'local/unavailable')}",
         "- Scope: read-only plan coverage, product safety boundaries, CI evidence-link presence and TODO debt.",
         "- Network checks, live GitHub run-status queries and vehicle/hardware tests are out of scope.", "",
