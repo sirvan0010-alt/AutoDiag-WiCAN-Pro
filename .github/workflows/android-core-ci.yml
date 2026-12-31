@@ -111,7 +111,7 @@ jobs:
                     echo "Previous PR head passed Android CI; checking only the new update."
                   else
                     # Include the previous update window when its CI was absent, failed or cancelled.
-                    base="$(git rev-parse "${previous_head}~2" 2>/dev/null || git rev-parse "${previous_head}^" 2>/dev/null || printf '%s' "$previous_head")"
+                    base="$PR_BASE_SHA"
                     echo "Previous PR head has no successful Android CI; including its unverified changes."
                   fi
                 else
@@ -276,6 +276,9 @@ jobs:
                     ;;
                   .github/workflows/*)
                     workflow_check=true
+                    if [[ "$file" == ".github/workflows/android-core-ci.yml" ]]; then
+                      kotlin_lint=true
+                    fi
                     ;;
                   README.md|help_content_schema.md|docs/*|.github/scripts/validate_help_docs.py)
                     docs_check=true
@@ -511,7 +514,7 @@ jobs:
               if [[ "$previous_success" == "$previous_head" ]]; then
                 base="$previous_head"
               else
-                base="$(git rev-parse "${previous_head}~2" 2>/dev/null || git rev-parse "${previous_head}^" 2>/dev/null || printf '%s' "$previous_head")"
+                base="$PR_BASE_SHA"
               fi
             else
               base="$PR_BASE_SHA"
