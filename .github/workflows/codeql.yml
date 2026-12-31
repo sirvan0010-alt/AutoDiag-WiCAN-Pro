@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
 
 # Repository contents are read-only; security-event upload is limited to the analysis job.
-permissions:
+permissions: # Explicit least-privilege permissions required by this workflow.
   contents: read
 
 concurrency:
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   analyze:
     name: CodeQL analyze (Kotlin/Java)
-    permissions:
+    permissions: # Job-scoped permissions required only by this job.
       contents: read
       security-events: write
     runs-on: ubuntu-latest
