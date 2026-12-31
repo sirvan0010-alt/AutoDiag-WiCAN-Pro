@@ -322,7 +322,7 @@ jobs:
     if: needs.detect.outputs.core_tests == 'true'
     runs-on: ubuntu-latest
     # Targeted changes get 15 minutes; the weekly/manual complete suite gets 35.
-    timeout-minutes: \${{ needs.detect.outputs.core_test_all == 'true' && 35 || 15 }}
+    timeout-minutes: ${{ needs.detect.outputs.core_test_all == 'true' && 35 || 15 }}
     defaults:
       run:
         working-directory: android
