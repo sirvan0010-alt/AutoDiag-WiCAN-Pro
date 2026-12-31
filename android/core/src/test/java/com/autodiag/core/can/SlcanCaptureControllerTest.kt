@@ -1,9 +1,9 @@
 package com.autodiag.core.can
 
 import com.autodiag.core.transport.ConnectionState
+import com.autodiag.core.transport.ReadOnlyDiagnosticRequest
 import com.autodiag.core.transport.TransportConfig
 import com.autodiag.core.transport.TransportConnectionSession
-import com.autodiag.core.transport.ReadOnlyDiagnosticRequest
 import com.autodiag.core.transport.TransportMetrics
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
@@ -25,10 +25,10 @@ class SlcanCaptureControllerTest {
             val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
             val controller =
                 SlcanCaptureController(
-                stream = stream,
-                capture = CanCapture(clockNanos = { 1_000L }),
-                scope = backgroundScope,
-            )
+                    stream = stream,
+                    capture = CanCapture(clockNanos = { 1_000L }),
+                    scope = backgroundScope,
+                )
 
             controller.start(nowNanos = 1_000L)
             testScheduler.runCurrent()
@@ -48,7 +48,8 @@ class SlcanCaptureControllerTest {
                 "2A 55",
                 session.records
                     .single()
-                    .frame.hex(),
+                    .frame
+                    .hex(),
             )
             assertFalse(controller.isCapturing)
             stream.stop()
@@ -62,8 +63,8 @@ class SlcanCaptureControllerTest {
             val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
             val controller =
                 SlcanCaptureController(
-                stream = stream,
-                capture = CanCapture(clockNanos = { now }),
+                    stream = stream,
+                    capture = CanCapture(clockNanos = { now }),
                 scope = backgroundScope,
                 clockNanos = { now },
             )
@@ -89,7 +90,8 @@ class SlcanCaptureControllerTest {
                 "BB",
                 session.records
                     .single()
-                    .frame.hex(),
+                    .frame
+                    .hex(),
             )
             stream.stop()
         }
@@ -102,8 +104,8 @@ class SlcanCaptureControllerTest {
             val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
             val controller =
                 SlcanCaptureController(
-                stream = stream,
-                capture = CanCapture(clockNanos = { now }),
+                    stream = stream,
+                    capture = CanCapture(clockNanos = { now }),
                 scope = backgroundScope,
                 clockNanos = { now },
             )
@@ -140,10 +142,10 @@ class SlcanCaptureControllerTest {
             val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
             val controller =
                 SlcanCaptureController(
-                stream = stream,
-                capture = CanCapture(),
-                scope = backgroundScope,
-            )
+                    stream = stream,
+                    capture = CanCapture(),
+                    scope = backgroundScope,
+                )
 
             controller.start(nowNanos = 1_000L)
             testScheduler.runCurrent()
@@ -168,10 +170,10 @@ class SlcanCaptureControllerTest {
             val stream = SlcanCanFrameStream(transport, backgroundScope)
             val controller =
                 SlcanCaptureController(
-                stream = stream,
-                capture = CanCapture(clockNanos = { 1_000L }),
-                scope = backgroundScope,
-            )
+                    stream = stream,
+                    capture = CanCapture(clockNanos = { 1_000L }),
+                    scope = backgroundScope,
+                )
 
             controller.start(nowNanos = 1_000L)
             testScheduler.runCurrent()
