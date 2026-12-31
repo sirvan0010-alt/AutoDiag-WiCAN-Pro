@@ -202,9 +202,33 @@ jobs:
                     app_build=true
                     simulator_check=true
                     ;;
+                  android/core/src/main/java/com/autodiag/core/can/CanMiningDiff.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanMiningDiffTest com.autodiag.core.can.mining.CanMiningExperimentTest com.autodiag.core.can.mining.CanMiningFrameClassifierTest com.autodiag.core.can.mining.CanMiningCounterFilterTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/mining/CanFrameView.kt|android/core/src/main/java/com/autodiag/core/can/mining/CanCaptureMiningAdapter.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanMiningDiffTest com.autodiag.core.can.mining.CanCaptureMiningAdapterTest com.autodiag.core.can.mining.CanMiningFrameClassifierTest com.autodiag.core.can.mining.CanMiningCounterFilterTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/mining/CanMiningFrameClassifier.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanMiningDiffTest com.autodiag.core.can.mining.CanMiningFrameClassifierTest com.autodiag.core.can.mining.CanMiningCandidateScorerTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/mining/CanMiningCounterFilter.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanMiningDiffTest com.autodiag.core.can.mining.CanMiningCounterFilterTest com.autodiag.core.can.mining.CanMiningCandidateScorerTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
                   android/core/src/main/java/com/autodiag/core/can/CanCapture.kt)
                     core_tests=true
-                    core_test_classes+=" com.autodiag.core.can.CanCaptureTest"
+                    core_test_classes+=" com.autodiag.core.can.CanCaptureTest com.autodiag.core.can.CanMiningDiffTest"
                     app_build=true
                     simulator_check=true
                     ;;

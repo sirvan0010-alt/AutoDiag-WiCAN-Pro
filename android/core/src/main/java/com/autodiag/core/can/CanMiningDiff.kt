@@ -29,7 +29,12 @@ data class CanMiningCandidate(
     /** Descriptive timing label from event-window observations; never a semantic verification. */
     val trafficClass: String = "UNKNOWN",
     /** Byte indexes that match a rolling-counter heuristic; may include false positives. */
-    val likelyCounterBytePositions: List<Int> = emptyList()
+    val likelyCounterBytePositions: List<Int> = emptyList(),
+    val changedBitPositions: List<Int> = emptyList(),
+    val baselineMedianIntervalMillis: Double? = null,
+    val eventMedianIntervalMillis: Double? = null,
+    val baselineLongGapCount: Int = 0,
+    val eventLongGapCount: Int = 0,
 )
 
 data class CanMiningDiffReport(
@@ -37,7 +42,8 @@ data class CanMiningDiffReport(
     val eventWindow: CanMiningWindow,
     val baselineFrameCount: Int,
     val eventFrameCount: Int,
-    val candidates: List<CanMiningCandidate>
+    val candidates: List<CanMiningCandidate>,
+    val qualityWarnings: List<String> = emptyList(),
 )
 
 /**
@@ -57,8 +63,11 @@ object CanMiningDiff {
         require(baselineWindow.endNanos < eventWindow.startNanos || eventWindow.endNanos < baselineWindow.startNanos) {
             "baseline and event windows must not overlap"
         }
-        val baseline = session.records.filter { baselineWindow.contains(it.timestampNanos) }
-        val event = session.records.filter { eventWindow.contains(it.timestampNanos) }
+        val orderedRecords = session.records.sortedBy { it.timestampNanos }
+        val baseline = orderedRecords.filter { baselineWindow.contains(it.timestampNanos) }
+        val event = orderedRecords.filter { eventWindow.contains(it.timestampNanos) }
+        val baselineViews = baseline.toFrameViews()
+        val baselineTiming = CanMiningFrameClassifier.classify(baselineViews)
         val baselineGroups = baseline.groupBy { key(it.frame) }
         val eventGroups = event.groupBy { key(it.frame) }
         val eventViews = event.map { record ->
@@ -69,10 +78,12 @@ object CanMiningDiff {
                 extended = frame.isExtended,
                 remote = frame.isRemote,
                 dlc = frame.dataLength,
-                payload = frame.data.copyOf()
+                payload = frame.data.copyOf(),
+                timestampNanos = record.timestampNanos
             )
         }
         val timingByKey = CanMiningFrameClassifier.classify(eventViews)
+        val baselineTimingByKey = baselineTiming
         val counterPatterns = setOf(
             CanMiningCounterFilter.BytePattern.COUNTER_NIBBLE_HI,
             CanMiningCounterFilter.BytePattern.COUNTER_NIBBLE_LO,
@@ -85,23 +96,38 @@ object CanMiningDiff {
         val candidates = (baselineGroups.keys + eventGroups.keys).distinct().mapNotNull { key ->
             val before = baselineGroups[key].orEmpty()
             val during = eventGroups[key].orEmpty()
-            if (during.isEmpty()) return@mapNotNull null
+            if (before.isEmpty() && during.isEmpty()) return@mapNotNull null
 
             val beforePayloads = before.map { it.frame.data.toHex() }.toSet()
             val duringPayloads = during.map { it.frame.data.toHex() }.toSet()
             val eventOnlyPayloads = (duringPayloads - beforePayloads).sorted()
-            val changedPositions = (0 until key.dlc).filter { position ->
+            val changedPositions = if (before.isEmpty() || during.isEmpty()) emptyList() else (0 until key.dlc).filter { position ->
                 val beforeValues = before.mapNotNull { it.frame.data.getOrNull(position)?.toInt()?.and(0xFF) }.toSet()
                 val eventValues = during.mapNotNull { it.frame.data.getOrNull(position)?.toInt()?.and(0xFF) }.toSet()
                 beforeValues != eventValues
             }
+            val changedBits = if (before.isEmpty() || during.isEmpty()) emptyList() else (0 until key.dlc).flatMap { byteIndex ->
+                (0 until 8).filter { bitIndex ->
+                    val beforeBits = before.mapNotNull {
+                        it.frame.data.getOrNull(byteIndex)?.let { byte -> (byte.toInt() ushr bitIndex) and 1 }
+                    }.toSet()
+                    val eventBits = during.mapNotNull {
+                        it.frame.data.getOrNull(byteIndex)?.let { byte -> (byte.toInt() ushr bitIndex) and 1 }
+                    }.toSet()
+                    beforeBits != eventBits
+                }.map { bitIndex -> byteIndex * 8 + bitIndex }
+            }
+            val baselineOnly = during.isEmpty()
             val reasons = buildList {
                 if (before.isEmpty()) add("identifier/layout observed only in event window")
+                if (baselineOnly) add("identifier/layout observed in baseline but absent from event window")
                 if (eventOnlyPayloads.isNotEmpty()) add("new payload variant(s) observed in event window")
                 if (changedPositions.isNotEmpty()) add("observed byte-value set changed at position(s): ${changedPositions.joinToString()}")
+                if (changedBits.isNotEmpty()) add("observed bit-value set changed at bit position(s): ${changedBits.joinToString()}")
             }
             if (reasons.isEmpty()) return@mapNotNull null
             val score = (if (before.isEmpty()) 10 else 0) +
+                (if (baselineOnly) 1 else 0) +
                 changedPositions.size * 2 +
                 eventOnlyPayloads.size
             val miningKey = CanFrameView.Key(key.id, key.extended, key.remote, key.dlc)
@@ -111,15 +137,44 @@ object CanMiningDiff {
                 changedBytePositions = changedPositions, eventOnlyPayloads = eventOnlyPayloads,
                 reasons = reasons, score = score,
                 trafficClass = timingByKey[miningKey]?.frameClass?.name ?: "UNKNOWN",
-                likelyCounterBytePositions = counterPositionsByKey[miningKey].orEmpty()
+                likelyCounterBytePositions = counterPositionsByKey[miningKey].orEmpty(),
+                changedBitPositions = changedBits,
+                baselineMedianIntervalMillis = baselineTimingByKey[miningKey]?.medianIntervalMillis?.takeIf { it.isFinite() },
+                eventMedianIntervalMillis = timingByKey[miningKey]?.medianIntervalMillis?.takeIf { it.isFinite() },
+                baselineLongGapCount = baselineTimingByKey[miningKey]?.longGapCount ?: 0,
+                eventLongGapCount = timingByKey[miningKey]?.longGapCount ?: 0
             )
         }.sortedWith(compareByDescending<CanMiningCandidate> { it.score }.thenBy { it.canId }.thenBy { it.dlc })
 
+        val qualityWarnings = buildList {
+            if (baseline.isEmpty()) add("baseline window contains no frames; baseline comparison is unavailable")
+            if (event.isEmpty()) add("event window contains no frames; no negative conclusion can be drawn")
+            if (baseline.size == 1 || event.size == 1) add("one or more windows are sparse; cadence statistics are unavailable")
+            if (session.droppedRecords > 0L) add("capture dropped ${session.droppedRecords} record(s)")
+            if (session.timestampRegressions > 0L) add("capture recorded ${session.timestampRegressions} timestamp regression(s)")
+            if (!session.isTimestampOrdered) add("capture records were not timestamp ordered; analysis sorted them by timestamp")
+        }
         return CanMiningDiffReport(
             baselineWindow = baselineWindow, eventWindow = eventWindow,
-            baselineFrameCount = baseline.size, eventFrameCount = event.size, candidates = candidates
+            baselineFrameCount = baseline.size, eventFrameCount = event.size,
+            candidates = candidates, qualityWarnings = qualityWarnings
         )
     }
+
+
+    private fun List<CanCaptureRecord>.toFrameViews(): List<CanFrameView> =
+        map { record ->
+            val frame = record.frame
+            CanFrameView(
+                timestampMillis = record.timestampNanos / 1_000_000L,
+                canId = frame.id,
+                extended = frame.isExtended,
+                remote = frame.isRemote,
+                dlc = frame.dataLength,
+                payload = frame.data.copyOf(),
+                timestampNanos = record.timestampNanos
+            )
+        }
 
     private fun key(frame: CanFrame) = LayoutKey(frame.id, frame.isExtended, frame.isRemote, frame.dataLength)
     private fun ByteArray.toHex(): String = joinToString("") { "%02X".format(it.toInt() and 0xFF) }

@@ -72,4 +72,18 @@ class CanCaptureTest {
         assertTrue(capture.stop() != null)
         assertNull(capture.stop())
     }
+
+    @Test
+    fun imported_session_accepts_unsorted_records_and_reports_timestamp_order() {
+        val session = CanCaptureSession(
+            startedAtNanos = 0L,
+            records = listOf(
+                CanCaptureRecord(20L, frame()),
+                CanCaptureRecord(10L, frame(value = 2)),
+            ),
+        )
+        assertFalse(session.isTimestampOrdered)
+        assertEquals(20L, session.durationNanos)
+    }
+
 }

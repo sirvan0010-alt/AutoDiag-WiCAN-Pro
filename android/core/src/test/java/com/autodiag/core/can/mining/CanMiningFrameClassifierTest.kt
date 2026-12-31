@@ -74,4 +74,23 @@ class CanMiningFrameClassifierTest {
         assertEquals(20, stats.frameCount)
         assertTrue(stats.intervalCv.isFinite())
     }
+
+    @Test
+    fun preserves_sub_millisecond_spacing_in_cadence_statistics() {
+        val frames = (0..5).map { index ->
+            CanFrameView(
+                timestampMillis = 0L,
+                canId = key.canId,
+                extended = false,
+                remote = false,
+                dlc = 2,
+                payload = byteArrayOf(0, 0),
+                timestampNanos = index * 100_000L,
+            )
+        }
+        val stats = CanMiningFrameClassifier.classify(frames).getValue(key)
+        assertEquals(0.1, stats.medianIntervalMillis, 0.000001)
+        assertEquals(CanMiningFrameClassifier.FrameClass.PERIODIC, stats.frameClass)
+    }
+
 }

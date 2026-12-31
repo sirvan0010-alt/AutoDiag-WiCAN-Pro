@@ -17,6 +17,7 @@ class CanCaptureMiningAdapterTest {
         )
         val view = session.toCanFrameViews().single()
         assertEquals(12L, view.timestampMillis)
+        assertEquals(12_345_678L, view.timestampNanos)
         assertEquals(0x123L, view.canId)
         assertEquals(2, view.dlc)
         assertTrue(view.payload.contentEquals(byteArrayOf(0x12, 0x34)))

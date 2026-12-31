@@ -102,4 +102,71 @@ class CanMiningDiffTest {
         assertTrue(candidate.evidenceRefs.contains("artifact:sha256:abc"))
         assertTrue(candidate.evidenceRefs.contains("capture-window:event:100-150"))
     }
+
+    @Test
+    fun sorts_unsorted_capture_records_and_reports_quality() {
+        val session = CanCaptureSession(
+            startedAtNanos = 0L,
+            records = listOf(
+                record(110, 0x123, 0x01),
+                record(20, 0x123, 0x00),
+                record(10, 0x123, 0x00),
+            ),
+            droppedRecords = 1,
+        )
+        val report = CanMiningDiff.analyze(session, CanMiningWindow(0, 50), CanMiningWindow(100, 150))
+        assertEquals(2, report.baselineFrameCount)
+        assertEquals(1, report.eventFrameCount)
+        assertEquals(listOf(0), report.candidates.single().changedBitPositions)
+        assertTrue(report.qualityWarnings.any { it.contains("not timestamp ordered") })
+        assertTrue(report.qualityWarnings.any { it.contains("dropped 1") })
+    }
+
+    @Test
+    fun reports_baseline_only_layout_without_fabricating_payload_bit_changes() {
+        val session = CanCaptureSession(
+            startedAtNanos = 0L,
+            records = listOf(record(10, 0x456, 0xFF)),
+        )
+        val report = CanMiningDiff.analyze(session, CanMiningWindow(0, 20), CanMiningWindow(100, 200))
+        val candidate = report.candidates.single()
+        assertEquals(0x456L, candidate.canId)
+        assertEquals(1, candidate.baselineFrameCount)
+        assertEquals(0, candidate.eventFrameCount)
+        assertTrue(candidate.changedBytePositions.isEmpty())
+        assertTrue(candidate.changedBitPositions.isEmpty())
+        assertTrue(candidate.reasons.any { it.contains("absent from event") })
+        assertTrue(report.qualityWarnings.any { it.contains("event window contains no frames") })
+    }
+
+    @Test
+    fun preserves_nanosecond_cadence_and_reports_changed_bits() {
+        val session = CanCaptureSession(
+            startedAtNanos = 0L,
+            records = listOf(
+                record(100_000, 0x123, 0x00),
+                record(200_000, 0x123, 0x00),
+                record(1_100_000, 0x123, 0x01),
+                record(1_200_000, 0x123, 0x01),
+            ),
+        )
+        val report = CanMiningDiff.analyze(session, CanMiningWindow(0, 500_000), CanMiningWindow(1_000_000, 2_000_000))
+        val candidate = report.candidates.single()
+        assertEquals(listOf(0), candidate.changedBitPositions)
+        assertEquals(0.1, candidate.baselineMedianIntervalMillis!!, 0.000001)
+        assertEquals(0.1, candidate.eventMedianIntervalMillis!!, 0.000001)
+    }
+
+    @Test
+    fun reports_sparse_windows_instead_of_treating_them_as_no_change() {
+        val session = CanCaptureSession(
+            startedAtNanos = 0L,
+            records = listOf(record(10, 0x123, 0x00)),
+        )
+        val report = CanMiningDiff.analyze(session, CanMiningWindow(0, 20), CanMiningWindow(100, 200))
+        assertTrue(report.candidates.isEmpty())
+        assertTrue(report.qualityWarnings.any { it.contains("sparse") })
+        assertTrue(report.qualityWarnings.any { it.contains("event window contains no frames") })
+    }
+
 }
