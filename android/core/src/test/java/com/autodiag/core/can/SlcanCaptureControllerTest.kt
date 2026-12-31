@@ -65,9 +65,9 @@ class SlcanCaptureControllerTest {
                 SlcanCaptureController(
                     stream = stream,
                     capture = CanCapture(clockNanos = { now }),
-                scope = backgroundScope,
-                clockNanos = { now },
-            )
+                    scope = backgroundScope,
+                    clockNanos = { now },
+                )
 
             controller.start(nowNanos = now)
             testScheduler.runCurrent()
@@ -106,9 +106,9 @@ class SlcanCaptureControllerTest {
                 SlcanCaptureController(
                     stream = stream,
                     capture = CanCapture(clockNanos = { now }),
-                scope = backgroundScope,
-                clockNanos = { now },
-            )
+                    scope = backgroundScope,
+                    clockNanos = { now },
+                )
 
             controller.start(nowNanos = now)
             testScheduler.runCurrent()
