@@ -11,8 +11,8 @@ on:
     - cron: '0 9 * * 1'   # Monday 09:00 UTC
 
 # Repository reads are global; issue creation is scoped to the proposal job.
-permissions: # Explicit least-privilege permissions required by this workflow.
-  contents: read
+permissions:
+  contents: read # Required to checkout and inspect repository source.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,9 +21,9 @@ concurrency:
 jobs:
   propose-improvements:
     name: Create improvement proposal issue
-    permissions: # Job-scoped permissions required only by this job.
-      contents: read
-      issues: write
+    permissions:
+      contents: read # Required to read the repository when creating a proposal.
+      issues: write # Required only for the job that creates Feature Architect proposal issues.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

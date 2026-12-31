@@ -17,9 +17,9 @@ on:
         default: true
 
 # Read-only source and Actions metadata access for path detection and prior-run checks.
-permissions: # Explicit least-privilege permissions required by this workflow.
-  actions: read
-  contents: read
+permissions:
+  actions: read # Required to inspect prior workflow runs for incremental CI decisions.
+  contents: read # Required to checkout and inspect repository source.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}

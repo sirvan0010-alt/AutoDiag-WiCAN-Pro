@@ -19,8 +19,8 @@ on:
   workflow_dispatch:
 
 # Repository contents are read-only; security-event upload is limited to the analysis job.
-permissions: # Explicit least-privilege permissions required by this workflow.
-  contents: read
+permissions:
+  contents: read # Required to checkout and analyze repository source.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
@@ -29,9 +29,9 @@ concurrency:
 jobs:
   analyze:
     name: CodeQL analyze (Kotlin/Java)
-    permissions: # Job-scoped permissions required only by this job.
-      contents: read
-      security-events: write
+    permissions:
+      contents: read # Required by CodeQL to access the source checkout.
+      security-events: write # Required only to publish CodeQL findings to code scanning.
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
