@@ -161,7 +161,6 @@ class CanMiningExperimentTest {
                         CanCaptureRecord(250L, CanFrame(0x123L, byteArrayOf(0x01))),
                         CanCaptureRecord(320L, CanFrame(0x123L, byteArrayOf(0x01))),
                     ),
-            ),
             )
         val experiment =
             CanMiningExperiment(
@@ -185,7 +184,6 @@ class CanMiningExperimentTest {
                             "Unlock completed",
                         ),
                     ),
-            ),
             )
 
         val windows = requireNotNull(experiment.windowsFor("trial-1", 100L, 100L))
