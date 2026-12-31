@@ -107,4 +107,27 @@ data class CanMiningExperiment(
             postEvent = CanMiningWindow(postStart, postEnd),
         )
     }
+
+    /**
+     * Build windows for every completed trial in chronological action-start order.
+     * Incomplete trials are omitted; their markers remain available for review.
+     */
+    fun completedTrialWindows(
+        baselineDurationNanos: Long,
+        postEventDurationNanos: Long,
+    ): List<CanMiningTrialWindows> {
+        require(baselineDurationNanos > 0L) { "baseline duration must be > 0" }
+        require(postEventDurationNanos > 0L) { "post-event duration must be > 0" }
+
+        return markers
+            .asSequence()
+            .filter { it.kind == CanMiningEventMarker.Kind.ACTION_STARTED }
+            .sortedBy { it.offsetNanos }
+            .map { it.trialId }
+            .distinct()
+            .mapNotNull { trialId ->
+                windowsFor(trialId, baselineDurationNanos, postEventDurationNanos)
+            }
+            .toList()
+    }
 }

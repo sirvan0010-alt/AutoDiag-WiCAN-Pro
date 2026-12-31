@@ -115,6 +115,26 @@ class CanMiningExperimentTest {
     }
 
     @Test
+    fun completed_trials_are_returned_in_start_order_and_incomplete_trials_are_omitted() {
+        val result = experiment(
+            listOf(
+                CanMiningEventMarker("second-start", "trial-2", CanMiningEventMarker.Kind.ACTION_STARTED, 300L, "Second action"),
+                CanMiningEventMarker("first-start", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 100L, "First action"),
+                CanMiningEventMarker("second-done", "trial-2", CanMiningEventMarker.Kind.ACTION_COMPLETED, 350L, "Second complete"),
+                CanMiningEventMarker("incomplete", "trial-3", CanMiningEventMarker.Kind.ACTION_STARTED, 500L, "Incomplete action"),
+                CanMiningEventMarker("first-done", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 150L, "First complete"),
+            )
+        ).completedTrialWindows(
+            baselineDurationNanos = 25L,
+            postEventDurationNanos = 25L,
+        )
+
+        assertEquals(listOf("trial-1", "trial-2"), result.map { it.trialId })
+        assertEquals(listOf(100L, 300L), result.map { it.event.startNanos })
+        assertEquals(listOf(151L, 351L), result.map { it.postEvent.startNanos })
+    }
+
+    @Test
     fun note_markers_do_not_change_trial_boundaries() {
         val result = experiment(
             listOf(

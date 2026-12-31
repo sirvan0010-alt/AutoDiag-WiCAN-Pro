@@ -208,6 +208,12 @@ jobs:
                     app_build=true
                     simulator_check=true
                     ;;
+                  android/core/src/main/java/com/autodiag/core/can/mining/CanMiningExperiment.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.mining.CanMiningExperimentTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
                   android/core/src/main/java/com/autodiag/core/can/SlcanCaptureController.kt)
                     core_tests=true
                     core_test_classes+=" com.autodiag.core.can.SlcanCaptureControllerTest com.autodiag.core.can.mining.CanMiningExperimentTest"
