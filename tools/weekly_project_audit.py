@@ -8,7 +8,7 @@ from pathlib import Path
 PLAN = Path("docs/TODAY_MASTER_PLAN_2026-09-02.md")
 SECTIONS = tuple(f"43.{n}" for n in range(1, 11))
 SKIP_DIRS = {".git", ".gradle", ".idea", ".venv", "build", "dist", "node_modules"}
-DEBT = re.compile(r"\\b(?:TODO|FIXME|HACK)\\b")
+DEBT = re.compile(r"\b(?:TODO|FIXME|HACK)\b")
 
 
 def audit_project(root: Path) -> tuple[list[str], list[str], int]:
@@ -18,14 +18,14 @@ def audit_project(root: Path) -> tuple[list[str], list[str], int]:
     if not path.is_file():
         return [f"Missing authoritative plan: {PLAN.as_posix()}"], warnings, 0
     plan = path.read_text(encoding="utf-8")
-    missing = [s for s in SECTIONS if not re.search(rf"(?m)^###?\\s+{re.escape(s)}(?:\\s|$)", plan)]
+    missing = [s for s in SECTIONS if not re.search(rf"(?m)^###?\s+{re.escape(s)}(?:\s|$)", plan)]
     if missing:
         errors.append("Missing master-plan sections: " + ", ".join(missing))
     if "CAN Learning" not in plan or "controlled TX" not in plan:
         errors.append("Plan is missing the RX-learning / controlled-TX product boundary.")
     if "Hosted public CI" not in plan or "simulator/fixture-only" not in plan:
         errors.append("Plan is missing the hosted-CI isolation boundary.")
-    if not re.search(r"https://github\\.com/[^/\\s]+/[^/\\s]+/actions/runs/\\d+", plan):
+    if not re.search(r"https://github\.com/[^/\s]+/[^/\s]+/actions/runs/\d+", plan):
         warnings.append("No GitHub Actions run evidence links were found in the master plan.")
     count = 0
     files = 0
@@ -51,8 +51,8 @@ def render_report(root: Path) -> tuple[str, int]:
     lines = [
         "# Weekly project health audit", "",
         f"- Result: **{'FAIL' if errors else 'PASS'}**",
-        f"- Repository revision: `{os.environ.get('GITHUB_SHA', 'local/unavailable')}`",
-        f"- Workflow run: `{os.environ.get('GITHUB_RUN_ID', 'local/unavailable')}`",
+        f"- Repository revision: {os.environ.get('GITHUB_SHA', 'local/unavailable')}",
+        f"- Workflow run: {os.environ.get('GITHUB_RUN_ID', 'local/unavailable')}",
         "- Scope: read-only plan coverage, product safety boundaries, CI evidence-link presence and TODO debt.",
         "- Network checks, live GitHub run-status queries and vehicle/hardware tests are out of scope.", "",
         "## Errors", *([f"- {x}" for x in errors] or ["- None"]), "",
@@ -62,7 +62,7 @@ def render_report(root: Path) -> tuple[str, int]:
         "- PASS does not certify CAN signals, TX safety, physical hardware, vehicle behavior or CI runs from other revisions.",
         "- Review exact-SHA workflow checks and hardware evidence separately before changing verification states.", ""
     ]
-    return "\\n".join(lines), 1 if errors else 0
+    return "\n".join(lines), 1 if errors else 0
 
 
 def main() -> int:

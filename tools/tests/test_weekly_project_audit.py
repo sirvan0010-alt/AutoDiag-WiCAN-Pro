@@ -12,10 +12,10 @@ class WeeklyProjectAuditTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         p = self.root / "docs/TODAY_MASTER_PLAN_2026-09-02.md"
         p.parent.mkdir(parents=True)
-        sections = "\\n".join(f"### 43.{n} Audit" for n in range(1, 11))
+        sections = "\n".join(f"### 43.{n} Audit" for n in range(1, 11))
         p.write_text(
-            "# Plan\\nCAN Learning / controlled TX\\nHosted public CI simulator/fixture-only\\n"
-            "https://github.com/example/repo/actions/runs/123\\n" + sections,
+            "# Plan\nCAN Learning / controlled TX\nHosted public CI simulator/fixture-only\n"
+            "https://github.com/example/repo/actions/runs/123\n" + sections,
             encoding="utf-8",
         )
 
@@ -27,7 +27,7 @@ class WeeklyProjectAuditTest(unittest.TestCase):
 
     def test_missing_safety_boundaries_fail(self):
         p = self.root / "docs/TODAY_MASTER_PLAN_2026-09-02.md"
-        p.write_text("\\n".join(f"### 43.{n} Audit" for n in range(1, 11)), encoding="utf-8")
+        p.write_text("\n".join(f"### 43.{n} Audit" for n in range(1, 11)), encoding="utf-8")
         errors, _, _ = audit_project(self.root)
         self.assertTrue(any("product boundary" in e for e in errors))
         self.assertTrue(any("hosted-CI isolation" in e for e in errors))
@@ -35,7 +35,7 @@ class WeeklyProjectAuditTest(unittest.TestCase):
     def test_debt_is_warning_not_failure(self):
         p = self.root / "src/example.kt"
         p.parent.mkdir()
-        p.write_text("// TODO later\\n// FIXME later\\n", encoding="utf-8")
+        p.write_text("// TODO later\n// FIXME later\n", encoding="utf-8")
         errors, warnings, count = audit_project(self.root)
         self.assertEqual([], errors)
         self.assertEqual(2, count)
