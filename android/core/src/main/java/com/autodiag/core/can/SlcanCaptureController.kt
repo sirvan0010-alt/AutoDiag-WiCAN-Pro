@@ -177,7 +177,7 @@ class SlcanCaptureController(
             CanMiningExperiment(
                 id = id,
                 label = label,
-                session = session,
+                capture = session,
                 markers = markers.toList(),
             )
         }
