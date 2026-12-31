@@ -1744,18 +1744,26 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.9 Scheduled audit
 
-**Implementation status:** Implemented; exact-HEAD CI verification pending.
+**Status: VERIFIED.** Exact source SHA: `c19a394e7d63b696f63e148169143ea4638dc0f7`.
 
-- Added a weekly Monday read-only project audit and manual dispatch workflow. It also runs on pull requests/pushes that change the audit or authoritative plan.
+- Weekly Monday read-only project audit and manual dispatch workflow are implemented. The workflow also runs on pull requests/pushes that change the audit or authoritative plan.
 - The deterministic Python auditor checks the presence of plan sections 43.1–43.10, the explicit passive CAN Learning / controlled TX product boundary, the hosted-CI simulator/fixture-only boundary and the presence of CI evidence links. It inventories TODO/FIXME/HACK debt as warnings, not automatic failures.
-- The workflow uploads the Markdown report as a 30-day artifact, including on test/audit failure when a report was produced. It has only `contents: read`, no issue/PR write permissions, no automatic edits and no commit/merge behavior.
-- Scope limitation: this static audit does not fetch external links, query GitHub run conclusions, infer untested code coverage or validate physical WiCAN/vehicle behavior. Those require separate exact-SHA CI review and the 43.8 hardware gate. A PASS is not a safety or hardware certification.
+- The workflow uploads the Markdown report as a 30-day artifact. It has only `contents: read`, no issue/PR write permissions, no automatic edits and no commit/merge behavior.
+- Scope limitation: this static audit does not fetch external links, query GitHub run conclusions, infer untested code coverage or validate physical WiCAN/vehicle behavior. A PASS is not a safety or hardware certification.
 - Regression tests cover missing plan, missing safety boundaries, debt warning semantics and report disclaimers.
-- **Verification:** pending on the resulting exact commit SHA.
+- Exact-SHA PR checks: weekly audit run `52963275945` PASS; diagnostic database run `52963275948` PASS; Android Core CI run `52963276020` PASS; CodeQL run `52963275995` PASS. All four report head SHA `c19a394e7d63b696f63e148169143ea4638dc0f7`.
 
 ### 43.10 CI evidence and artifacts
 
-Store test reports, coverage where available, lint/security outputs, CAN fixture audit results and build artifacts with the exact commit SHA and workflow run URL. A green result from another SHA is not evidence for the current point.
+**Implementation status:** Implemented; exact-HEAD CI verification pending.
+
+- Android Core CI now creates a machine-readable `manifest.json` and Markdown summary for every run, including failed runs. The evidence records repository, exact commit SHA, workflow run ID/URL, attempt, event/ref, selected test scope and each selected/skipped job result. Skipped jobs are explicitly not represented as passed.
+- The evidence bundle is uploaded under a SHA- and run-specific artifact name with 30-day retention. Its scope disclaimer distinguishes independent CodeQL analysis and physical WiCAN/vehicle validation.
+- Core unit-test reports, Kotlin lint output, Actionlint output, simulator test reports and the Android debug APK are uploaded as separate SHA/run-specific artifacts with 7-day retention where applicable. Existing weekly audit report remains retained for 30 days.
+- CodeQL findings remain published through GitHub code scanning (its own exact-SHA workflow), rather than duplicating SARIF as an ordinary build artifact.
+- Hosted CI remains simulator/fixture-only: no real vehicle connection or CAN transmission is performed.
+- Coverage is not fabricated: no coverage report is claimed until a coverage tool/report is configured and actually generated. CAN fixture audit outputs are represented by their dedicated test job logs/results; no claim of physical capture evidence is made.
+- **Verification:** pending on the resulting exact commit SHA.
 
 ---
 

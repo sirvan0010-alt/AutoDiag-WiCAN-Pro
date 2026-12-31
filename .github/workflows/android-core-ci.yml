@@ -345,7 +345,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: core-unit-test-reports
+          name: core-unit-test-reports-${{ github.sha }}-${{ github.run_id }}
           path: |
             android/core/build/reports/tests/testDebugUnitTest/
             android/core/build/test-results/testDebugUnitTest/
@@ -377,6 +377,14 @@ jobs:
           gradle-version: '8.9'
       - name: Assemble Android app
         run: gradle :app:assembleDebug --no-daemon --console=plain
+      - name: Upload debug APK evidence
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: android-debug-apk-${{ github.sha }}-${{ github.run_id }}
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
+          retention-days: 7
 
   simulator-check:
     name: Simulator compile and tests
@@ -406,6 +414,16 @@ jobs:
       - name: Run simulator unit tests when changed
         if: needs.detect.outputs.simulator_tests == 'true'
         run: gradle :simulator:testDebugUnitTest --no-daemon --console=plain
+      - name: Upload simulator test reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: simulator-test-reports-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            android/simulator/build/reports/tests/testDebugUnitTest/
+            android/simulator/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
 
   kotlin-lint:
     name: Kotlin and Gradle Kotlin DSL lint
@@ -470,7 +488,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: ktlint-report
+          name: ktlint-report-${{ github.sha }}-${{ github.run_id }}
           path: ktlint-report.txt
           if-no-files-found: ignore
           retention-days: 7
@@ -492,7 +510,15 @@ jobs:
           version="1.7.7"
           curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz" -o /tmp/actionlint.tar.gz
           tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
-          /tmp/actionlint -color
+          /tmp/actionlint -color | tee actionlint-report.txt
+      - name: Upload Actionlint report
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: actionlint-report-${{ github.sha }}-${{ github.run_id }}
+          path: actionlint-report.txt
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Audit workflow security with zizmor
         uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # audited action commit
         with:
@@ -553,3 +579,78 @@ jobs:
             fi
           done
           echo "All selected Android, Kotlin and workflow validation jobs passed or were correctly skipped."
+      - name: Create exact-revision CI evidence manifest
+        if: always()
+        env:
+          DETECT_RESULT: ${{ needs.detect.result }}
+          CORE_RESULT: ${{ needs.core-tests.result }}
+          APP_RESULT: ${{ needs.app-build.result }}
+          SIMULATOR_RESULT: ${{ needs.simulator-check.result }}
+          WORKFLOW_RESULT: ${{ needs.workflow-check.result }}
+          DOCS_RESULT: ${{ needs.docs-validation.result }}
+          KOTLIN_RESULT: ${{ needs.kotlin-lint.result }}
+          CORE_TEST_ALL: ${{ needs.detect.outputs.core_test_all }}
+          CORE_TEST_CLASSES: ${{ needs.detect.outputs.core_test_classes }}
+          SELECTED_REASON: ${{ needs.detect.outputs.reason }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          keys = {
+              "path_detection": "DETECT_RESULT",
+              "core_unit_tests": "CORE_RESULT",
+              "android_debug_build": "APP_RESULT",
+              "simulator_compile_and_tests": "SIMULATOR_RESULT",
+              "workflow_lint_and_security_audit": "WORKFLOW_RESULT",
+              "documentation_validation": "DOCS_RESULT",
+              "kotlin_lint": "KOTLIN_RESULT",
+          }
+          jobs = {name: os.environ.get(env, "unknown") for name, env in keys.items()}
+          data = {
+              "schema_version": 1,
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "commit_sha": os.environ["GITHUB_SHA"],
+              "workflow": os.environ["GITHUB_WORKFLOW"],
+              "workflow_run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "run_url": f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{os.environ["GITHUB_RUN_ID"]}',
+              "event": os.environ["GITHUB_EVENT_NAME"],
+              "ref": os.environ["GITHUB_REF"],
+              "jobs": jobs,
+              "core_test_scope": {
+                  "all": os.environ.get("CORE_TEST_ALL", "unknown"),
+                  "classes": os.environ.get("CORE_TEST_CLASSES", ""),
+              },
+              "selection_reason": os.environ.get("SELECTED_REASON", ""),
+              "interpretation": "Job status applies only to this workflow run and commit. Skipped means not selected, not passed. This manifest does not include independent CodeQL or physical hardware certification.",
+          }
+          Path("ci-evidence").mkdir(exist_ok=True)
+          Path("ci-evidence/manifest.json").write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+          lines = [
+              "# Exact-revision CI evidence", "",
+              f'- Repository: `{data["repository"]}`',
+              f'- Commit: `{data["commit_sha"]}`',
+              f'- Workflow run: [{data["workflow_run_id"]}]({data["run_url"]})',
+              f'- Attempt: {data["run_attempt"]}',
+              f'- Event/ref: `{data["event"]}` / `{data["ref"]}`', "",
+              "## Job results", "",
+          ]
+          lines.extend(f"- {name}: **{status}**" for name, status in jobs.items())
+          lines.extend([
+              "",
+              f'- Core test scope: all=`{data["core_test_scope"]["all"]}`, classes=`{data["core_test_scope"]["classes"]}`',
+              f'- Selection reason: {data["selection_reason"]}', "",
+              "Skipped jobs were not selected and are not represented as passed. CodeQL is a separate workflow; physical WiCAN/vehicle validation is outside hosted CI.", "",
+          ])
+          Path("ci-evidence/README.md").write_text("\\n".join(lines), encoding="utf-8")
+          PY
+      - name: Upload exact-revision CI evidence bundle
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ci-evidence-${{ github.sha }}-${{ github.run_id }}
+          path: ci-evidence/
+          if-no-files-found: error
+          retention-days: 30
