@@ -35,7 +35,7 @@ class SlcanTxSessionTest {
             assertEquals(SlcanTxSessionState.CLOSED, session.state)
 
             assertTrue(session.open().isSuccess)
-            assertEquals(listOf("O\\r"), channel.commands)
+            assertEquals(listOf("O\r"), channel.commands)
             assertEquals(SlcanTxSessionState.OPEN, session.state)
         }
 
@@ -53,7 +53,8 @@ class SlcanTxSessionTest {
             assertTrue(sent.isSuccess)
             assertTrue(session.close().isSuccess)
 
-            assertEquals(listOf("O\\r", "t1232AABB\\r", "C\\r"), channel.commands)
+            assertEquals(listOf("O\r", "t1232AABB\r", "C\r"), channel.commands)
+            assertTrue(channel.commands.all { it.last() == '\r' })
             assertEquals(SlcanTxSessionState.CLOSED, session.state)
         }
 
@@ -70,7 +71,7 @@ class SlcanTxSessionTest {
                 )
 
             assertTrue(result.isFailure)
-            assertEquals(listOf("O\\r"), channel.commands)
+            assertEquals(listOf("O\r"), channel.commands)
             assertEquals(SlcanTxSessionState.OPEN, session.state)
         }
 
@@ -90,7 +91,7 @@ class SlcanTxSessionTest {
             assertTrue(session.sendDataFrame(CanFrame(0x123, byteArrayOf(0x01))).isFailure)
             assertEquals(SlcanTxSessionState.FAULTED, session.state)
             assertTrue(session.sendDataFrame(CanFrame(0x123, byteArrayOf(0x02))).isFailure)
-            assertEquals(listOf("O\\r", "t123101\\r"), channel.commands)
+            assertEquals(listOf("O\r", "t123101\r"), channel.commands)
         }
 
     @Test
@@ -105,7 +106,7 @@ class SlcanTxSessionTest {
             assertTrue(session.open().isFailure)
             assertEquals(SlcanTxSessionState.FAULTED, session.state)
             assertFalse(session.sendDataFrame(CanFrame(0x123, byteArrayOf(0x01))).isSuccess)
-            assertEquals(listOf("O\\r"), channel.commands)
+            assertEquals(listOf("O\r"), channel.commands)
         }
 
     @Test
@@ -134,6 +135,6 @@ class SlcanTxSessionTest {
             channel.isConnected = false
             session.resetAfterChannelDisconnect()
             assertEquals(SlcanTxSessionState.CLOSED, session.state)
-            assertEquals(listOf("O\\r", "t123101\\r"), channel.commands)
+            assertEquals(listOf("O\r", "t123101\r"), channel.commands)
         }
 }

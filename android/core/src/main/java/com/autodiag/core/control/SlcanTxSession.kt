@@ -51,7 +51,7 @@ internal class SlcanTxSession(
                 return@withLock failure("SLCAN session is not closed")
             }
             state = SlcanTxSessionState.OPENING
-            val result = exchange("O\\r")
+            val result = exchange("O\r")
             state =
                 if (result.isSuccess) {
                     SlcanTxSessionState.OPEN
@@ -88,7 +88,7 @@ internal class SlcanTxSession(
                 return@withLock failure("SLCAN session cannot be closed from state $state")
             }
             state = SlcanTxSessionState.CLOSING
-            val result = exchange("C\\r")
+            val result = exchange("C\r")
             state =
                 if (result.isSuccess) {
                     SlcanTxSessionState.CLOSED
