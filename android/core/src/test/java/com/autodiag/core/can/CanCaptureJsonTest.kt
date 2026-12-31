@@ -26,7 +26,11 @@ class CanCaptureJsonTest {
     @Test fun decodeRejectsMissingRecordsAndPreservesUnsortedEvidence() {
         val missing = """{"format":"autodiag-can-capture-v1","startedAtNanos":0,"frameCount":0}"""
         kotlin.test.assertFailsWith<IllegalArgumentException> { CanCaptureJson.decode(missing) }
-        val unordered = """{"format":"autodiag-can-capture-v1","startedAtNanos":0,"frameCount":2,"records":[{"timestampNanos":2,"canId":291,"data":"AA"},{"timestampNanos":1,"canId":291,"data":"BB"}]}"""
+        val unordered =
+            """{"format":"autodiag-can-capture-v1","startedAtNanos":0,"frameCount":2,"records":[
+                {"timestampNanos":2,"canId":291,"data":"AA"},
+                {"timestampNanos":1,"canId":291,"data":"BB"}
+            ]}"""
         val decoded = CanCaptureJson.decode(unordered)
         assertEquals(listOf(2L, 1L), decoded.records.map { it.timestampNanos })
         assertEquals(false, decoded.isTimestampOrdered)
