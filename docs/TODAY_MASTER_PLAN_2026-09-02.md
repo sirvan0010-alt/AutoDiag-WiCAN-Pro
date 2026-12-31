@@ -1768,7 +1768,7 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 #### 43.8.1 SLCAN TX protocol/session foundation
 
-**Implementation status:** Implemented; exact-HEAD CI verification pending.
+**Implementation status: VERIFIED (software/protocol-session scope only).** PR validation run [53005820187](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/53005820187) on code head `2c76b696d6171b42d1c7e479f7c6a4907228857a` passed the focused `com.autodiag.core.control.SlcanTxSessionTest` job (`BUILD SUCCESSFUL in 1m 13s`), Actionlint, Kotlin lint, Czech help/docs validation and the aggregate Android CI result. CodeQL run [53005820186](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/53005820186) also passed on that code head. The later descendant commits through `ee9a6468b8e245d434c0ea0556396e87d0bf03e8` changed only workflow definitions and documentation, not the SLCAN implementation or its tests. This closes the protocol/session foundation only; it does not verify a production provider, TCP/bench integration or physical WiCAN/vehicle TX.
 
 - Inspected upstream WiCAN firmware source at `b44b3998f4ebf7c4b4eeb8ad12df75738de67c10` and recorded the CR-terminated SLCAN command/acknowledgement behavior, including the distinction between normal open (`O`) and listen-only (`L`).
 - Added an internal, transport-agnostic session state machine that requires acknowledged open before a frame, serializes operations, rejects remote frames, faults closed on uncertain ACK and never blindly retries.
