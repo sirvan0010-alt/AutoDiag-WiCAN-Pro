@@ -1548,7 +1548,7 @@ A single experiment is never enough to claim semantic certainty. Preserve exact 
 
 ### 41.6 Current implementation status
 
-- CL-001: existing capture-v1, SLCAN RX stream and bounded capture foundation; complete capture-quality/hardware validation remains open.
+- CL-001: **software lifecycle foundation implemented and targeted tests added**: bounded capture, pause/resume, stop, monotonic relative timestamps, wall-clock anchor, dropped-frame and clock-regression counters, strict capture-v1 validation, and disconnect auto-stop with no implicit resume. Hardware/WiCAN physical validation and end-to-end UI exposure remain open; do not mark hardware acceptance complete.
 - CL-002: experiment markers, action timestamps, pause/resume and window model implemented on feat/can-mining-pipeline; exact-SHA CI validation is pending.
 - CL-003: CanMiningDiff exists and the experiment-to-diff integration test is present; CI validation is pending.
 - CL-004: classifier, counter filter and candidate scorer foundations exist; repeatability/negative-control acceptance remains open.

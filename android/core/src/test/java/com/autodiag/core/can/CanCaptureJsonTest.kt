@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 class CanCaptureJsonTest {
     @Test fun encodeAndDecodePreserveCaptureEvidence() {
         val frame = CanFrame(id = 0x123, data = byteArrayOf(0x2A, 0x55), timestampNanos = 10_000L)
-        val session = CanCaptureSession(9_000L, listOf(CanCaptureRecord(1_000L, frame)), droppedRecords = 2)
+        val session = CanCaptureSession(9_000L, listOf(CanCaptureRecord(1_000L, frame)), droppedRecords = 2, timestampRegressions = 1, startedAtEpochMillis = 1_700_000_000_000L)
         val json = CanCaptureJson.encode(session)
         val decoded = CanCaptureJson.decode(json)
         assertContains(json, "autodiag-can-capture-v1")
@@ -18,7 +18,16 @@ class CanCaptureJsonTest {
         assertContains(json, "\"frameTimestampNanos\":10000")
         assertEquals(session.startedAtNanos, decoded.startedAtNanos)
         assertEquals(session.droppedRecords, decoded.droppedRecords)
+        assertEquals(session.timestampRegressions, decoded.timestampRegressions)
+        assertEquals(session.startedAtEpochMillis, decoded.startedAtEpochMillis)
         assertEquals(session.records, decoded.records)
+    }
+
+    @Test fun decodeRejectsMissingRecordsAndNonMonotonicTimestamps() {
+        val missing = """{"format":"autodiag-can-capture-v1","startedAtNanos":0,"frameCount":0}"""
+        kotlin.test.assertFailsWith<IllegalArgumentException> { CanCaptureJson.decode(missing) }
+        val unordered = """{"format":"autodiag-can-capture-v1","startedAtNanos":0,"frameCount":2,"records":[{"timestampNanos":2,"canId":291,"data":"AA"},{"timestampNanos":1,"canId":291,"data":"BB"}]}"""
+        kotlin.test.assertFailsWith<IllegalArgumentException> { CanCaptureJson.decode(unordered) }
     }
 
     @Test fun remoteFrameDlcSurvivesJsonRoundTrip() {

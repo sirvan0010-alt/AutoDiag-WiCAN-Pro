@@ -1,6 +1,8 @@
 package com.autodiag.core.can
 
 import com.autodiag.core.transport.ConnectionState
+import com.autodiag.core.transport.TransportConnectionSession
+import kotlinx.coroutines.flow.StateFlow
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -22,6 +24,9 @@ class SlcanCanFrameStream(
     val frames: SharedFlow<CanFrame> = _frames.asSharedFlow()
     private val _errors = MutableSharedFlow<SlcanParser.Event.Error>(extraBufferCapacity = 64)
     val errors: SharedFlow<SlcanParser.Event.Error> = _errors.asSharedFlow()
+
+    /** Current transport generation/state, exposed read-only for capture lifecycle handling. */
+    val connectionSession: StateFlow<TransportConnectionSession> get() = transport.connectionSession
 
     private val job: Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         var incomingJob: Job? = null

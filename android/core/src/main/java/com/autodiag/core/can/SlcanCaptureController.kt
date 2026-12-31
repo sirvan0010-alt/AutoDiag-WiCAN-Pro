@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 
 /**
  * Owns the lifecycle bridge between the live SLCAN frame stream and the bounded
@@ -22,6 +23,8 @@ class SlcanCaptureController(
 ) {
     private val lock = Any()
     private var recordingJob: Job? = null
+    private var connectionJob: Job? = null
+    private var completedSession: CanCaptureSession? = null
     private var captureStartNanos: Long? = null
     private var paused = false
     private val markers = mutableListOf<CanMiningEventMarker>()
@@ -31,11 +34,15 @@ class SlcanCaptureController(
     val isPaused: Boolean get() = synchronized(lock) { paused }
 
     fun start(nowNanos: Long? = null) {
+        check(stream.connectionSession.value.state == com.autodiag.core.transport.ConnectionState.CONNECTED) {
+            "SLCAN transport must be connected before capture starts"
+        }
         check(recordingJob == null || recordingJob?.isActive != true) {
             "SLCAN capture is already running"
         }
         val start = nowNanos ?: clockNanos()
         synchronized(lock) {
+            completedSession = null
             capture.start(start)
             captureStartNanos = start
             paused = false
@@ -46,6 +53,22 @@ class SlcanCaptureController(
             stream.frames.collect { frame ->
                 synchronized(lock) {
                     if (!paused) capture.record(frame, clockNanos())
+                }
+            }
+        }
+        connectionJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            stream.connectionSession.collect { session ->
+                if (session.state != com.autodiag.core.transport.ConnectionState.CONNECTED) {
+                    synchronized(lock) {
+                        if (capture.isCapturing) {
+                            recordingJob?.cancel()
+                            recordingJob = null
+                            paused = false
+                            captureStartNanos = null
+                            completedSession = capture.stop()
+                        }
+                    }
+                    this.cancel()
                 }
             }
         }
@@ -115,7 +138,7 @@ class SlcanCaptureController(
         ).also(markers::add)
     }
 
-    fun snapshot(): CanCaptureSession? = synchronized(lock) { capture.snapshot() }
+    fun snapshot(): CanCaptureSession? = synchronized(lock) { capture.snapshot() ?: completedSession }
 
     fun markersSnapshot(): List<CanMiningEventMarker> = synchronized(lock) { markers.toList() }
 
@@ -131,10 +154,12 @@ class SlcanCaptureController(
     fun stop(): CanCaptureSession? {
         recordingJob?.cancel()
         recordingJob = null
+        connectionJob?.cancel()
+        connectionJob = null
         return synchronized(lock) {
             paused = false
             captureStartNanos = null
-            capture.stop()
+            capture.stop()?.also { completedSession = it } ?: completedSession
         }
     }
 }

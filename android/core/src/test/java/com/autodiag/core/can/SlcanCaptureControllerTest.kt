@@ -124,11 +124,33 @@ class SlcanCaptureControllerTest {
         }
     }
 
+    @Test
+    fun disconnect_stops_capture_and_reconnect_does_not_resume_it_implicitly() = runTest {
+        val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
+        val transport = FakeTransport(incoming)
+        val stream = SlcanCanFrameStream(transport, backgroundScope)
+        val controller = SlcanCaptureController(stream, CanCapture(clockNanos = { 1_000L }), backgroundScope)
+        controller.start(nowNanos = 1_000L)
+        testScheduler.runCurrent()
+        incoming.emit("t1231AA\\r".toByteArray())
+        testScheduler.runCurrent()
+        transport.mutableConnectionSession.value = TransportConnectionSession(ConnectionState.DISCONNECTED, 2L)
+        testScheduler.runCurrent()
+        assertFalse(controller.isCapturing)
+        val stopped = controller.stop()
+        assertNotNull(stopped)
+        assertEquals(1, stopped!!.frameCount)
+        transport.mutableConnectionSession.value = TransportConnectionSession(ConnectionState.CONNECTED, 3L)
+        testScheduler.runCurrent()
+        assertFalse(controller.isCapturing)
+        stream.stop()
+    }
+
     private class FakeTransport(private val incoming: Flow<ByteArray>) : WiCanTransport {
         override val name = "test"
         override val state = ConnectionState.CONNECTED
-        override val connectionSession: StateFlow<TransportConnectionSession> =
-            MutableStateFlow(TransportConnectionSession(ConnectionState.CONNECTED, 1L))
+        val mutableConnectionSession = MutableStateFlow(TransportConnectionSession(ConnectionState.CONNECTED, 1L))
+        override val connectionSession: StateFlow<TransportConnectionSession> = mutableConnectionSession
         override val metrics: StateFlow<TransportMetrics> = MutableStateFlow(TransportMetrics())
         override suspend fun connect(config: TransportConfig) = Result.success(Unit)
         override suspend fun disconnect() = Unit
