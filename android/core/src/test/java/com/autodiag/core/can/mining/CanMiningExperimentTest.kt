@@ -14,12 +14,13 @@ class CanMiningExperimentTest {
         CanMiningExperiment(
             id = "exp-1",
             label = "Manual unlock observation",
-            capture = CanCaptureSession(
+            capture =
+                CanCaptureSession(
                 startedAtNanos = 1_000L,
                 records = emptyList(),
             ),
             markers = markers,
-    )
+        )
 
     @Test
     fun creates_non_overlapping_baseline_event_and_post_windows() {
@@ -45,7 +46,7 @@ class CanMiningExperimentTest {
                 "trial-1",
                 baselineDurationNanos = 50L,
                 postEventDurationNanos = 75L,
-        )
+            )
 
         requireNotNull(result)
         assertEquals(50L, result.baseline?.startNanos)
@@ -71,7 +72,7 @@ class CanMiningExperimentTest {
                         "Button pressed",
                     ),
                 ),
-        ).windowsFor("trial-1", 50L, 50L)
+            ).windowsFor("trial-1", 50L, 50L)
 
         assertNull(result)
     }
@@ -159,8 +160,9 @@ class CanMiningExperimentTest {
                         CanCaptureRecord(210L, CanFrame(0x123L, byteArrayOf(0x01))),
                         CanCaptureRecord(250L, CanFrame(0x123L, byteArrayOf(0x01))),
                         CanCaptureRecord(320L, CanFrame(0x123L, byteArrayOf(0x01))),
+                    ),
                 ),
-        )
+            )
         val experiment =
             CanMiningExperiment(
                 id = "exp-diff",
@@ -182,8 +184,9 @@ class CanMiningExperimentTest {
                             300L,
                             "Unlock completed",
                         ),
+                    ),
                 ),
-        )
+            )
 
         val windows = requireNotNull(experiment.windowsFor("trial-1", 100L, 100L))
         val baseline = requireNotNull(windows.baseline)
@@ -240,7 +243,7 @@ class CanMiningExperimentTest {
             ).completedTrialWindows(
                 baselineDurationNanos = 25L,
                 postEventDurationNanos = 25L,
-        )
+            )
 
         assertEquals(listOf("trial-1", "trial-2"), result.map { it.trialId })
         assertEquals(listOf(100L, 300L), result.map { it.event.startNanos })
