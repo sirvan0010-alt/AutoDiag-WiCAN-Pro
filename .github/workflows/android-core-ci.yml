@@ -17,7 +17,7 @@ on:
         default: true
 
 # Read-only source and Actions metadata access for path detection and prior-run checks.
-permissions:
+permissions: # Explicit least-privilege permissions required by this workflow.
   actions: read
   contents: read
 
