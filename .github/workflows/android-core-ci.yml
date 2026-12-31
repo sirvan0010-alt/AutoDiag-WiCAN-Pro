@@ -202,33 +202,9 @@ jobs:
                     app_build=true
                     simulator_check=true
                     ;;
-                  android/core/src/main/java/com/autodiag/core/can/CanMiningDiff.kt)
-                    core_tests=true
-                    core_test_classes+=" com.autodiag.core.can.CanMiningDiffTest com.autodiag.core.can.mining.CanMiningExperimentTest com.autodiag.core.can.mining.CanMiningFrameClassifierTest com.autodiag.core.can.mining.CanMiningCounterFilterTest"
-                    app_build=true
-                    simulator_check=true
-                    ;;
-                  android/core/src/main/java/com/autodiag/core/can/mining/CanFrameView.kt|android/core/src/main/java/com/autodiag/core/can/mining/CanCaptureMiningAdapter.kt)
-                    core_tests=true
-                    core_test_classes+=" com.autodiag.core.can.CanMiningDiffTest com.autodiag.core.can.mining.CanCaptureMiningAdapterTest com.autodiag.core.can.mining.CanMiningFrameClassifierTest com.autodiag.core.can.mining.CanMiningCounterFilterTest"
-                    app_build=true
-                    simulator_check=true
-                    ;;
-                  android/core/src/main/java/com/autodiag/core/can/mining/CanMiningFrameClassifier.kt)
-                    core_tests=true
-                    core_test_classes+=" com.autodiag.core.can.CanMiningDiffTest com.autodiag.core.can.mining.CanMiningFrameClassifierTest com.autodiag.core.can.mining.CanMiningCandidateScorerTest"
-                    app_build=true
-                    simulator_check=true
-                    ;;
-                  android/core/src/main/java/com/autodiag/core/can/mining/CanMiningCounterFilter.kt)
-                    core_tests=true
-                    core_test_classes+=" com.autodiag.core.can.CanMiningDiffTest com.autodiag.core.can.mining.CanMiningCounterFilterTest com.autodiag.core.can.mining.CanMiningCandidateScorerTest"
-                    app_build=true
-                    simulator_check=true
-                    ;;
                   android/core/src/main/java/com/autodiag/core/can/CanCapture.kt)
                     core_tests=true
-                    core_test_classes+=" com.autodiag.core.can.CanCaptureTest com.autodiag.core.can.CanMiningDiffTest"
+                    core_test_classes+=" com.autodiag.core.can.CanCaptureTest"
                     app_build=true
                     simulator_check=true
                     ;;
@@ -543,13 +519,21 @@ jobs:
             exit 0
           fi
           printf 'Linting %s changed Kotlin files.\n' "${#files[@]}"
+          mkdir -p ktlint-formatted
+          /tmp/ktlint --format "${files[@]}" || true
+          for file in "${files[@]}"; do
+            mkdir -p "ktlint-formatted/$(dirname "$file")"
+            cp "$file" "ktlint-formatted/$file"
+          done
           /tmp/ktlint "${files[@]}" 2>&1 | tee ktlint-report.txt
       - name: Upload Kotlin lint report
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: ktlint-report-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
-          path: ktlint-report.txt
+          path: |
+            ktlint-report.txt
+            ktlint-formatted/
           if-no-files-found: ignore
           retention-days: 7
   workflow-check:

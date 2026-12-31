@@ -12,6 +12,8 @@ data class CanFrameView(
     val remote: Boolean,
     val dlc: Int,
     val payload: ByteArray,
+    /** Exact capture-relative timestamp; timestampMillis remains for presentation compatibility. */
+    val timestampNanos: Long = Math.multiplyExact(timestampMillis, 1_000_000L),
 ) {
     data class Key(val canId: Long, val extended: Boolean, val remote: Boolean, val dlc: Int)
 
@@ -19,6 +21,7 @@ data class CanFrameView(
 
     init {
         require(timestampMillis >= 0L) { "timestampMillis must be non-negative" }
+        require(timestampNanos >= 0L) { "timestampNanos must be non-negative" }
         require(canId in 0..0x1FFFFFFF) { "CAN identifier out of range" }
         require(!extended || canId <= 0x1FFFFFFF) { "extended CAN identifier out of range" }
         require(extended || canId <= 0x7FF) { "standard CAN identifier exceeds 11 bits" }
@@ -29,6 +32,7 @@ data class CanFrameView(
     override fun equals(other: Any?): Boolean =
         this === other || (other is CanFrameView &&
             timestampMillis == other.timestampMillis &&
+            timestampNanos == other.timestampNanos &&
             canId == other.canId &&
             extended == other.extended &&
             remote == other.remote &&
@@ -37,6 +41,7 @@ data class CanFrameView(
 
     override fun hashCode(): Int {
         var result = timestampMillis.hashCode()
+        result = 31 * result + timestampNanos.hashCode()
         result = 31 * result + canId.hashCode()
         result = 31 * result + extended.hashCode()
         result = 31 * result + remote.hashCode()

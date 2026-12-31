@@ -44,18 +44,19 @@ object CanMiningFrameClassifier {
         frames.groupBy { it.key }.mapValues { (_, group) -> statsFor(group, config) }
 
     private fun statsFor(group: List<CanFrameView>, config: Config): IdStats {
-        val sorted = group.sortedBy { it.timestampMillis }
-        val intervals = sorted.zipWithNext { a, b -> b.timestampMillis - a.timestampMillis }
-            .filter { it >= 0L }
+        val sorted = group.sortedBy { it.timestampNanos }
+        val intervals = sorted.zipWithNext { a, b ->
+            (b.timestampNanos - a.timestampNanos).toDouble() / NANOS_PER_MILLI.toDouble()
+        }.filter { it >= 0.0 }
 
         if (intervals.isEmpty()) {
             return IdStats(sorted.first().key, sorted.size, Double.NaN, Double.NaN, 0, 0.0, FrameClass.EVENT)
         }
 
         val median = intervals.median()
-        val longGapCount = intervals.count { it.toDouble() > median * config.gapFactor }
+        val longGapCount = intervals.count { it > median * config.gapFactor }
         val longGapFraction = longGapCount.toDouble() / intervals.size.toDouble()
-        val kept = intervals.filter { it.toDouble() <= median * config.gapFactor }
+        val kept = intervals.filter { it <= median * config.gapFactor }
         val dispersionBase = if (kept.size >= 2) kept else intervals
         val mean = dispersionBase.average()
         val cv = if (mean > 0.0) {
@@ -78,9 +79,11 @@ object CanMiningFrameClassifier {
         return IdStats(sorted.first().key, sorted.size, median, cv, longGapCount, longGapFraction, classification)
     }
 
-    private fun List<Long>.median(): Double {
+    private fun List<Double>.median(): Double {
         val sorted = sorted()
-        return if (sorted.size % 2 == 1) sorted[sorted.size / 2].toDouble()
-        else (sorted[sorted.size / 2 - 1].toDouble() + sorted[sorted.size / 2].toDouble()) / 2.0
+        return if (sorted.size % 2 == 1) sorted[sorted.size / 2]
+        else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2.0
     }
+
+    private const val NANOS_PER_MILLI = 1_000_000L
 }

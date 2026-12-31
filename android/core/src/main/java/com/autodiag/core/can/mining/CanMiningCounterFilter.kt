@@ -34,7 +34,7 @@ object CanMiningCounterFilter {
         config: Config = defaultConfig,
     ): List<ByteObservation> =
         frames.groupBy { it.key }.flatMap { (key, group) ->
-            analyzeKey(key, group.sortedBy { it.timestampMillis }, config)
+            analyzeKey(key, group.sortedBy { it.timestampNanos }, config)
         }
 
     /** Removes only byte positions labelled as likely counters; empty candidates are dropped. */

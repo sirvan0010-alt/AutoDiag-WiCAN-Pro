@@ -16,6 +16,7 @@ fun CanCaptureSession.toCanFrameViews(): List<CanFrameView> =
             remote = frame.isRemote,
             dlc = frame.dataLength,
             payload = frame.data.copyOf(),
+            timestampNanos = record.timestampNanos,
         )
     }
 

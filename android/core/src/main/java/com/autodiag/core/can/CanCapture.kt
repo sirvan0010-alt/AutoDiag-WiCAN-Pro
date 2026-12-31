@@ -10,15 +10,13 @@ data class CanCaptureSession(
     val timestampRegressions: Long = 0,
     val startedAtEpochMillis: Long? = null
 ) {
-    val durationNanos: Long? get() = records.lastOrNull()?.timestampNanos
+    val durationNanos: Long? get() = records.maxOfOrNull { it.timestampNanos }
+    val isTimestampOrdered: Boolean get() = records.zipWithNext().all { (a, b) -> b.timestampNanos >= a.timestampNanos }
     val frameCount: Int get() = records.size
     init {
         require(droppedRecords >= 0) { "droppedRecords must be non-negative" }
         require(timestampRegressions >= 0) { "timestampRegressions must be non-negative" }
         require(records.all { it.timestampNanos >= 0L }) { "capture timestamps must be non-negative" }
-        require(records.zipWithNext().all { (a, b) -> b.timestampNanos >= a.timestampNanos }) {
-            "capture timestamps must be monotonic"
-        }
     }
 }
 
