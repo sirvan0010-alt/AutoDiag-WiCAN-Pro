@@ -1,7 +1,7 @@
 package com.autodiag.core.can.mining
 
-import com.autodiag.core.can.CanCaptureSession
 import com.autodiag.core.can.CanCaptureRecord
+import com.autodiag.core.can.CanCaptureSession
 import com.autodiag.core.can.CanFrame
 import com.autodiag.core.can.CanMiningDiff
 import org.junit.Assert.assertEquals
@@ -10,10 +10,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CanMiningExperimentTest {
-    private fun experiment(markers: List<CanMiningEventMarker>) = CanMiningExperiment(
+    private fun experiment(
+        markers: List<CanMiningEventMarker>,
+    ) = CanMiningExperiment(
         id = "exp-1",
         label = "Manual unlock observation",
-        capture = CanCaptureSession(startedAtNanos = 1_000L, records = emptyList()),
+        capture = CanCaptureSession(
+            startedAtNanos = 1_000L,
+            records = emptyList(),
+        ),
         markers = markers,
     )
 
@@ -21,10 +26,26 @@ class CanMiningExperimentTest {
     fun creates_non_overlapping_baseline_event_and_post_windows() {
         val result = experiment(
             listOf(
-                CanMiningEventMarker("start", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 100L, "Button pressed"),
-                CanMiningEventMarker("done", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 150L, "Action completed"),
-            )
-        ).windowsFor("trial-1", baselineDurationNanos = 50L, postEventDurationNanos = 75L)
+                CanMiningEventMarker(
+                    "start",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    100L,
+                    "Button pressed",
+                ),
+                CanMiningEventMarker(
+                    "done",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_COMPLETED,
+                    150L,
+                    "Action completed",
+                ),
+            ),
+        ).windowsFor(
+            "trial-1",
+            baselineDurationNanos = 50L,
+            postEventDurationNanos = 75L,
+        )
 
         requireNotNull(result)
         assertEquals(50L, result.baseline?.startNanos)
@@ -40,7 +61,15 @@ class CanMiningExperimentTest {
     @Test
     fun missing_completion_marker_keeps_trial_incomplete() {
         val result = experiment(
-            listOf(CanMiningEventMarker("start", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 100L, "Button pressed"))
+            listOf(
+                CanMiningEventMarker(
+                    "start",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    100L,
+                    "Button pressed",
+                ),
+            ),
         ).windowsFor("trial-1", 50L, 50L)
 
         assertNull(result)
@@ -50,9 +79,21 @@ class CanMiningExperimentTest {
     fun start_at_capture_origin_has_no_baseline_window() {
         val result = experiment(
             listOf(
-                CanMiningEventMarker("start", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 0L, "Start"),
-                CanMiningEventMarker("done", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 10L, "Done"),
-            )
+                CanMiningEventMarker(
+                    "start",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    0L,
+                    "Start",
+                ),
+                CanMiningEventMarker(
+                    "done",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_COMPLETED,
+                    10L,
+                    "Done",
+                ),
+            ),
         ).windowsFor("trial-1", 50L, 50L)
 
         requireNotNull(result)
@@ -64,9 +105,21 @@ class CanMiningExperimentTest {
     fun rejects_completion_before_start() {
         experiment(
             listOf(
-                CanMiningEventMarker("start", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 100L, "Start"),
-                CanMiningEventMarker("done", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 99L, "Done"),
-            )
+                CanMiningEventMarker(
+                    "start",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    100L,
+                    "Start",
+                ),
+                CanMiningEventMarker(
+                    "done",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_COMPLETED,
+                    99L,
+                    "Done",
+                ),
+            ),
         )
     }
 
@@ -74,12 +127,23 @@ class CanMiningExperimentTest {
     fun rejects_duplicate_marker_ids() {
         experiment(
             listOf(
-                CanMiningEventMarker("same", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 10L, "Start"),
-                CanMiningEventMarker("same", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 20L, "Done"),
-            )
+                CanMiningEventMarker(
+                    "same",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    10L,
+                    "Start",
+                ),
+                CanMiningEventMarker(
+                    "same",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_COMPLETED,
+                    20L,
+                    "Done",
+                ),
+            ),
         )
     }
-
 
     @Test
     fun event_windows_feed_existing_diff_engine_without_overlapping_frames() {
@@ -98,8 +162,20 @@ class CanMiningExperimentTest {
             label = "Unlock observation",
             capture = session,
             markers = listOf(
-                CanMiningEventMarker("start", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 200L, "Unlock pressed"),
-                CanMiningEventMarker("done", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 300L, "Unlock completed"),
+                CanMiningEventMarker(
+                    "start",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    200L,
+                    "Unlock pressed",
+                ),
+                CanMiningEventMarker(
+                    "done",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_COMPLETED,
+                    300L,
+                    "Unlock completed",
+                ),
             ),
         )
 
@@ -118,12 +194,42 @@ class CanMiningExperimentTest {
     fun completed_trials_are_returned_in_start_order_and_incomplete_trials_are_omitted() {
         val result = experiment(
             listOf(
-                CanMiningEventMarker("second-start", "trial-2", CanMiningEventMarker.Kind.ACTION_STARTED, 300L, "Second action"),
-                CanMiningEventMarker("first-start", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 100L, "First action"),
-                CanMiningEventMarker("second-done", "trial-2", CanMiningEventMarker.Kind.ACTION_COMPLETED, 350L, "Second complete"),
-                CanMiningEventMarker("incomplete", "trial-3", CanMiningEventMarker.Kind.ACTION_STARTED, 500L, "Incomplete action"),
-                CanMiningEventMarker("first-done", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 150L, "First complete"),
-            )
+                CanMiningEventMarker(
+                    "second-start",
+                    "trial-2",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    300L,
+                    "Second action",
+                ),
+                CanMiningEventMarker(
+                    "first-start",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    100L,
+                    "First action",
+                ),
+                CanMiningEventMarker(
+                    "second-done",
+                    "trial-2",
+                    CanMiningEventMarker.Kind.ACTION_COMPLETED,
+                    350L,
+                    "Second complete",
+                ),
+                CanMiningEventMarker(
+                    "incomplete",
+                    "trial-3",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    500L,
+                    "Incomplete action",
+                ),
+                CanMiningEventMarker(
+                    "first-done",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_COMPLETED,
+                    150L,
+                    "First complete",
+                ),
+            ),
         ).completedTrialWindows(
             baselineDurationNanos = 25L,
             postEventDurationNanos = 25L,
@@ -138,10 +244,28 @@ class CanMiningExperimentTest {
     fun note_markers_do_not_change_trial_boundaries() {
         val result = experiment(
             listOf(
-                CanMiningEventMarker("note", "trial-1", CanMiningEventMarker.Kind.NOTE, 75L, "Vehicle stationary"),
-                CanMiningEventMarker("start", "trial-1", CanMiningEventMarker.Kind.ACTION_STARTED, 100L, "Button pressed"),
-                CanMiningEventMarker("done", "trial-1", CanMiningEventMarker.Kind.ACTION_COMPLETED, 150L, "Action completed"),
-            )
+                CanMiningEventMarker(
+                    "note",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.NOTE,
+                    75L,
+                    "Vehicle stationary",
+                ),
+                CanMiningEventMarker(
+                    "start",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_STARTED,
+                    100L,
+                    "Button pressed",
+                ),
+                CanMiningEventMarker(
+                    "done",
+                    "trial-1",
+                    CanMiningEventMarker.Kind.ACTION_COMPLETED,
+                    150L,
+                    "Action completed",
+                ),
+            ),
         ).windowsFor("trial-1", 50L, 50L)
 
         requireNotNull(result)
