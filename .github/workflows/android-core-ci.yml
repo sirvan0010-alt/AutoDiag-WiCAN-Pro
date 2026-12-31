@@ -627,7 +627,7 @@ jobs:
               "interpretation": "Job status applies only to this workflow run and commit. Skipped means not selected, not passed. This manifest does not include independent CodeQL or physical hardware certification.",
           }
           Path("ci-evidence").mkdir(exist_ok=True)
-          Path("ci-evidence/manifest.json").write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+          Path("ci-evidence/manifest.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
           lines = [
               "# Exact-revision CI evidence", "",
               f'- Repository: `{data["repository"]}`',
@@ -644,7 +644,7 @@ jobs:
               f'- Selection reason: {data["selection_reason"]}', "",
               "Skipped jobs were not selected and are not represented as passed. CodeQL is a separate workflow; physical WiCAN/vehicle validation is outside hosted CI.", "",
           ])
-          Path("ci-evidence/README.md").write_text("\\n".join(lines), encoding="utf-8")
+          Path("ci-evidence/README.md").write_text("\n".join(lines), encoding="utf-8")
           PY
       - name: Upload exact-revision CI evidence bundle
         if: always()
