@@ -7,7 +7,7 @@ on:
       - feat/can-mining-pipeline
     paths:
       - 'android/**'
-      - '.github/workflows/codeql.yml'
+      - '.github/workflows/**'
   pull_request:
     branches:
       - main
@@ -18,7 +18,7 @@ on:
     - cron: '23 3 * * 1'
   workflow_dispatch:
 
- # Repository contents are read-only; security-event upload is limited to the analysis job.
+# Repository contents are read-only; security-event upload is limited to the analysis job.
 permissions:
   contents: read
 

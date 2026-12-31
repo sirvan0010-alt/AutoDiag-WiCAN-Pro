@@ -16,7 +16,7 @@ on:
         type: boolean
         default: true
 
- # Read-only source and Actions metadata access for path detection and prior-run checks.
+# Read-only source and Actions metadata access for path detection and prior-run checks.
 permissions:
   actions: read
   contents: read
@@ -418,6 +418,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Install pinned ktlint
         shell: bash
         run: |
