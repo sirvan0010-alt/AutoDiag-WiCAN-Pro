@@ -15,12 +15,12 @@ not certify a physical adapter, firmware build, vehicle bus or vehicle command.
 ## Protocol facts established by the inspected firmware source
 
 - SLCAN commands are CR-terminated ASCII.
-- `O\\r` opens the CAN channel in normal mode; the firmware clears silent mode and enables CAN.
-- `C\\r` closes/disables the CAN channel.
+- `O\r` opens the CAN channel in normal mode; the firmware clears silent mode and enables CAN.
+- `C\r` closes/disables the CAN channel.
 - `t` / `T` encode standard / extended data frames; `r` / `R` encode remote frames.
 - The firmware sends a CR acknowledgement after a completed command. A frame command reaches
   `can_send` only after its complete CR-terminated frame has been parsed.
-- `L\\r` enables silent/listen-only mode and is not a transmit-capable open command.
+- `L\r` enables silent/listen-only mode and is not a transmit-capable open command.
 
 The upstream parser source is a protocol reference, not a guarantee that every WiCAN PRO
 firmware revision has identical behavior. The exact device identity, firmware build, configured
@@ -30,12 +30,12 @@ SLCAN endpoint, bus/channel and bitrate must be discovered and checked before an
 
 `SlcanTxSession` is an internal, transport-agnostic protocol state machine. It:
 
-- requires an acknowledged `O\\r` before a data frame can be sent;
+- requires an acknowledged `O\r` before a data frame can be sent;
 - rejects remote frames in the controlled data-frame path;
 - serializes open/send/close operations;
 - faults closed after an unsuccessful or uncertain acknowledgement;
 - never retries a frame after an uncertain result;
-- permits reset only after the caller has closed the underlying channel.
+- permits reset only after the underlying channel reports disconnected.
 
 Unit tests use a fake command channel. They prove command ordering and fail-closed state
 transitions; they do **not** prove TCP transport behavior or physical CAN transmission.
