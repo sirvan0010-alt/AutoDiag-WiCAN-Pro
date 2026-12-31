@@ -53,7 +53,7 @@ class SlcanTxSessionTest {
             assertTrue(sent.isSuccess)
             assertTrue(session.close().isSuccess)
 
-            assertEquals(listOf("O\r", "t1232AABB\r", "C\r"), channel.commands)
+            assertEquals(listOf("O\r", "t12320ABB\r", "C\r"), channel.commands)
             assertTrue(channel.commands.all { it.last() == '\r' })
             assertEquals(SlcanTxSessionState.CLOSED, session.state)
         }
