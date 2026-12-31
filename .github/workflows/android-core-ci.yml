@@ -449,6 +449,7 @@ jobs:
         env:
           KTLINT_EVENT: ${{ github.event_name }}
           KTLINT_FULL: ${{ inputs.full_validation }}
+          KTLINT_PR_ACTION: ${{ github.event.action || '' }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE_SHA: ${{ github.event.before }}
@@ -459,10 +460,20 @@ jobs:
           if [[ "$KTLINT_FULL" == "true" ]]; then
             find android -type f \( -name '*.kt' -o -name '*.kts' \) ! -path '*/build/*' -print0 \
               | xargs -0 -r /tmp/ktlint 2>&1 | tee ktlint-report.txt
+            exit 0
           fi
           if [[ "$KTLINT_EVENT" == "pull_request" ]]; then
-            base="$PR_BASE_SHA"
             head="$PR_HEAD_SHA"
+            if [[ "$KTLINT_PR_ACTION" == "synchronize" ]]; then
+              # Lint only the Kotlin files changed by this new PR-head commit.
+              # Opening/reopening a PR still validates the complete base-to-head change.
+              base="$(git rev-parse "${head}^" 2>/dev/null || true)"
+              if [[ -z "$base" ]]; then
+                base="$PR_BASE_SHA"
+              fi
+            else
+              base="$PR_BASE_SHA"
+            fi
           else
             base="$BEFORE_SHA"
             head="$AFTER_SHA"

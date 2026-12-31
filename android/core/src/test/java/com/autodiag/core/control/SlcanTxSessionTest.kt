@@ -11,7 +11,7 @@ class SlcanTxSessionTest {
     private class FakeChannel(
         private val outcomes: MutableList<Result<Unit>> = mutableListOf(),
     ) : SlcanTxCommandChannel {
-        var isConnected: Boolean = true
+        override var isConnected: Boolean = true
         val commands = mutableListOf<String>()
 
         override suspend fun writeCommandAndAwaitAck(
@@ -46,11 +46,10 @@ class SlcanTxSessionTest {
             val session = SlcanTxSession(channel)
 
             assertTrue(session.open().isSuccess)
-            assertTrue(
-                session.sendDataFrame(
-                    CanFrame(0x123, byteArrayOf(0x0A, 0xBB.toByte())),
-                ).isSuccess,
+            val sent = session.sendDataFrame(
+                CanFrame(0x123, byteArrayOf(0x0A, 0xBB.toByte())),
             )
+            assertTrue(sent.isSuccess)
             assertTrue(session.close().isSuccess)
 
             assertEquals(listOf("O\\r", "t1232AABB\\r", "C\\r"), channel.commands)
@@ -64,9 +63,10 @@ class SlcanTxSessionTest {
             val session = SlcanTxSession(channel)
             assertTrue(session.open().isSuccess)
 
-            val result = session.sendDataFrame(
-                CanFrame(0x123, isRemote = true, remoteDlc = 8),
-            )
+            val result =
+                session.sendDataFrame(
+                    CanFrame(0x123, isRemote = true, remoteDlc = 8),
+                )
 
             assertTrue(result.isFailure)
             assertEquals(listOf("O\\r"), channel.commands)
@@ -76,12 +76,13 @@ class SlcanTxSessionTest {
     @Test
     fun uncertainFrameAcknowledgementFaultsSessionAndIsNeverRetried() =
         runBlocking {
-            val channel = FakeChannel(
-                mutableListOf(
-                    Result.success(Unit),
-                    Result.failure(IllegalStateException("ACK timeout")),
-                ),
-            )
+            val channel =
+                FakeChannel(
+                    mutableListOf(
+                        Result.success(Unit),
+                        Result.failure(IllegalStateException("ACK timeout")),
+                    ),
+                )
             val session = SlcanTxSession(channel)
             assertTrue(session.open().isSuccess)
 
@@ -94,9 +95,10 @@ class SlcanTxSessionTest {
     @Test
     fun failedOpenFaultsSessionAndDoesNotAttemptFrame() =
         runBlocking {
-            val channel = FakeChannel(
-                mutableListOf(Result.failure(IllegalStateException("open rejected"))),
-            )
+            val channel =
+                FakeChannel(
+                    mutableListOf(Result.failure(IllegalStateException("open rejected"))),
+                )
             val session = SlcanTxSession(channel)
 
             assertTrue(session.open().isFailure)
@@ -119,7 +121,14 @@ class SlcanTxSessionTest {
             assertTrue(session.sendDataFrame(CanFrame(0x123, byteArrayOf(0x01))).isFailure)
             assertEquals(SlcanTxSessionState.FAULTED, session.state)
 
-            assertFalse(runCatching { runBlocking { session.resetAfterChannelDisconnect() } }.isSuccess)
+            var resetRejectedWhileConnected = false
+            try {
+                session.resetAfterChannelDisconnect()
+            } catch (_: IllegalStateException) {
+                resetRejectedWhileConnected = true
+            }
+            assertTrue(resetRejectedWhileConnected)
+
             channel.isConnected = false
             session.resetAfterChannelDisconnect()
             assertEquals(SlcanTxSessionState.CLOSED, session.state)
