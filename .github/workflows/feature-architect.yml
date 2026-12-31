@@ -10,13 +10,22 @@ on:
   schedule:
     - cron: '0 9 * * 1'   # Monday 09:00 UTC
 
+ # Repository reads are global; issue creation is scoped to the proposal job.
 permissions:
   contents: read
-  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   propose-improvements:
+    name: Create improvement proposal issue
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

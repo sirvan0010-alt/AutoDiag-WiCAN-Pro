@@ -16,6 +16,7 @@ on:
         type: boolean
         default: true
 
+ # Read-only source and Actions metadata access for path detection and prior-run checks.
 permissions:
   actions: read
   contents: read
