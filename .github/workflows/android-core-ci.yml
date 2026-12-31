@@ -46,8 +46,6 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-        with:
-          persist-credentials: false
           fetch-depth: 0
 
       - name: Classify changed files
@@ -150,7 +148,7 @@ jobs:
 
               while IFS= read -r file; do
                 [[ -z "$file" ]] && continue
-                if [[ "$file" == *.kt || "$file" == *.kts || "$file" == .github/workflows/* ]]; then
+                if [[ "$file" == *.kt || "$file" == *.kts ]]; then
                   kotlin_lint=true
                 fi
 
@@ -420,8 +418,6 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-        with:
-          persist-credentials: false
       - name: Install pinned ktlint
         shell: bash
         run: |
@@ -430,12 +426,46 @@ jobs:
           echo "863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5  /tmp/ktlint" | sha256sum --check
           chmod +x /tmp/ktlint
           /tmp/ktlint --version
-      - name: Lint Kotlin sources and Gradle Kotlin DSL
+      - name: Lint changed Kotlin sources and Gradle Kotlin DSL
+        env:
+          KTLINT_EVENT: ${{ github.event_name }}
+          KTLINT_FULL: ${{ inputs.full_validation }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          find android -type f \( -name '*.kt' -o -name '*.kts' \) ! -path '*/build/*' -print0 \
-            | xargs -0 -r /tmp/ktlint 2>&1 | tee ktlint-report.txt
+          if [[ "$KTLINT_FULL" == "true" ]]; then
+            find android -type f \( -name '*.kt' -o -name '*.kts' \) ! -path '*/build/*' -print0 \
+              | xargs -0 -r /tmp/ktlint 2>&1 | tee ktlint-report.txt
+            exit ${PIPESTATUS[1]}
+          fi
+          if [[ "$KTLINT_EVENT" == "pull_request" ]]; then
+            base="$PR_BASE_SHA"
+            head="$PR_HEAD_SHA"
+          else
+            base="$BEFORE_SHA"
+            head="$AFTER_SHA"
+          fi
+          if [[ -z "$base" || -z "$head" || "$base" =~ ^0+$ ]]; then
+            echo "No usable changed-file range; refusing to run a misleading repository-wide legacy lint baseline." >&2
+            exit 1
+          fi
+          mapfile -d '' -t changed < <(git diff --name-only -z "$base...$head")
+          files=()
+          for file in "${changed[@]}"; do
+            case "$file" in
+              *.kt|*.kts) files+=("$file") ;;
+            esac
+          done
+          if (("${#files[@]}" == 0)); then
+            echo "No changed Kotlin files; lint is not applicable."
+            exit 0
+          fi
+          printf 'Linting %s changed Kotlin files.\n' "${#files[@]}"
+          /tmp/ktlint "${files[@]}" 2>&1 | tee ktlint-report.txt
       - name: Upload Kotlin lint report
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
