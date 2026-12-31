@@ -1780,7 +1780,7 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 **Status: VERIFIED.** Exact source SHA: `c19a394e7d63b696f63e148169143ea4638dc0f7`.
 
-- The automatic weekly schedule has been removed by user decision (2026-12-31). The read-only audit remains available through manual dispatch and runs on pull requests/pushes that change the audit or authoritative plan.
+- All automatic weekly schedules have been removed by user decision (2026-12-31): Android full validation, project audit, CodeQL, diagnostic database review and Feature Architect proposal generation. Relevant validation workflows remain available on pull requests/pushes and by manual dispatch; Feature Architect is manual-only.
 - The deterministic Python auditor checks the presence of plan sections 43.1–43.10, the explicit passive CAN Learning / controlled TX product boundary, the hosted-CI simulator/fixture-only boundary and the presence of CI evidence links. It inventories TODO/FIXME/HACK debt as warnings, not automatic failures.
 - The workflow uploads the Markdown report as a 30-day artifact. It has only `contents: read`, no issue/PR write permissions, no automatic edits and no commit/merge behavior.
 - Scope limitation: this static audit does not fetch external links, query GitHub run conclusions, infer untested code coverage or validate physical WiCAN/vehicle behavior. A PASS is not a safety or hardware certification.
@@ -1983,7 +1983,7 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 ## CI policy update — change-scoped checks and manual full validation
 
 - Regular PR updates select validation from the changed files: changed Core test classes run directly; mapped Core production files run their corresponding regression classes and dependent compile/build checks; workflow-only, documentation-only, app-only and simulator-only changes do not trigger unrelated Core tests. Unknown Android/build paths remain conservative and select the complete relevant validation.
-- A focused Core test job has a 15-minute timeout. The complete Core suite has a 35-minute timeout and runs through manual full validation or conservative path selection when required. Manual full validation runs the full Core suite, app build, simulator compile/tests, Kotlin lint and workflow lint. No scheduled full validation is configured.
+- A focused Core test job has a 15-minute timeout. The complete Core suite has a 35-minute timeout and runs through manual full validation or conservative path selection when required. Manual full validation runs the full Core suite, app build, simulator compile/tests, Kotlin lint and workflow lint. No scheduled full validation is configured. CodeQL and diagnostic-data validation are also event-driven/manual only; the Feature Architect proposal workflow is manual-only.
 - Other upper bounds: Android app debug build 20 minutes, simulator validation 15 minutes, Kotlin lint 10 minutes, path detection 5 minutes. These are failure/stall limits, not expected durations.
 - Gradle build cache is explicitly enabled on Core, app and simulator tasks. GitHub's Gradle setup action already restores/saves its dependency and task caches.
 - The targeted SLCAN session test exposed a test-vector expectation typo: payload bytes `0A BB` encode as `t12320ABB`, not `t1232AABB`. Corrected the expected value; production codec behavior was correct.

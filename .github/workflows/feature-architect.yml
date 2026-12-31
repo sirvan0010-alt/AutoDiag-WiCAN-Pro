@@ -7,8 +7,6 @@ on:
         description: 'Optional focus area (e.g. protocol, UX, efficiency, vehicle profiles)'
         required: false
         default: 'general'
-  schedule:
-    - cron: '0 9 * * 1'   # Monday 09:00 UTC
 
 # Repository reads are global; issue creation is scoped to the proposal job.
 permissions:
@@ -48,7 +46,7 @@ jobs:
             echo "### Repository snapshot"
             printf -- '- Branch: %s\n' "$BRANCH_NAME"
             printf -- '- SHA: %s\n' "$COMMIT_SHA"
-            printf -- '- Focus: %s\n' "${FOCUS:-scheduled/general}"
+            printf -- '- Focus: %s\n' "${FOCUS:-manual/general}"
             echo ""
             echo "### Quick static signals"
             echo "- Kotlin/Java sources: $kotlin_java_count"

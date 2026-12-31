@@ -17,8 +17,6 @@ on:
       - 'tools/validate_diagnostic_packs.py'
       - 'tools/validate_diagnostic_data.py'
       - 'tools/tests/test_validate_diagnostic_data.py'
-  schedule:
-    - cron: '17 3 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -47,13 +45,3 @@ jobs:
       - name: Test diagnostic data auditor
         run: python -m unittest discover -s tools/tests -p "test_validate_diagnostic_data.py" -v
 
-  update-policy:
-    name: Explain scheduled source-review policy
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Explain scheduled source review
-        run: |
-          echo "Scheduled database review is enabled."
-          echo "Production DTC interpretations must come from declared, reviewed sources."
-          echo "No blind web scraping or automatic promotion to VERIFIED is permitted."
