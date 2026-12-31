@@ -97,7 +97,7 @@ class CanMiningExperimentTest {
                         "Done",
                     ),
                 ),
-        ).windowsFor("trial-1", 50L, 50L)
+            ).windowsFor("trial-1", 50L, 50L)
 
         requireNotNull(result)
         assertNull(result.baseline)
@@ -275,7 +275,7 @@ class CanMiningExperimentTest {
                         "Action completed",
                     ),
                 ),
-        ).windowsFor("trial-1", 50L, 50L)
+            ).windowsFor("trial-1", 50L, 50L)
 
         requireNotNull(result)
         assertEquals(100L, result.event.startNanos)
