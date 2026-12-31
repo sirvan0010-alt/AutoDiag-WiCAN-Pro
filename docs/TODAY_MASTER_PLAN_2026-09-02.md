@@ -1755,7 +1755,14 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.10 CI evidence and artifacts
 
-**Implementation status:** Implemented; exact-HEAD CI verification pending.
+**Status: VERIFIED.** Implementation and exact-HEAD CI verified on source SHA `3a1d51b2234d0da53965ec55e0d1af2faa9dce5b`.
+
+- Android Core CI run [52964422628](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52964422628) — **SUCCESS**.
+- Weekly project health audit run [52964422644](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52964422644) — **SUCCESS**.
+- Diagnostic database validation run [52964422667](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52964422667) — **SUCCESS**.
+- CodeQL Advanced Security run [52964422647](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52964422647) — **SUCCESS**, including build and analysis.
+- Evidence manifest/summary and SHA/run-specific artifacts were verified to exist for the corresponding CI runs. The artifacts preserve the distinction between passed, skipped and not-selected jobs; they do not claim physical hardware validation or generated coverage.
+- This verifies the CI evidence/artifact implementation only. It does not certify physical WiCAN PRO or vehicle behavior.
 
 - Android Core CI now creates a machine-readable `manifest.json` and Markdown summary for every run, including failed runs. The evidence records repository, exact commit SHA, workflow run ID/URL, attempt, event/ref, selected test scope and each selected/skipped job result. Skipped jobs are explicitly not represented as passed.
 - The evidence bundle is uploaded under a SHA- and run-specific artifact name with 30-day retention. Its scope disclaimer distinguishes independent CodeQL analysis and physical WiCAN/vehicle validation.
