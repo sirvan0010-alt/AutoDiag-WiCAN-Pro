@@ -157,6 +157,8 @@ class SlcanCaptureControllerTest {
             testScheduler.runCurrent()
             transport.mutableConnectionSession.value =
                 TransportConnectionSession(ConnectionState.DISCONNECTED, 2L)
+            transport.mutableConnectionSession.value =
+                TransportConnectionSession(ConnectionState.CONNECTED, 3L)
             testScheduler.runCurrent()
 
             assertFalse(controller.isCapturing)
@@ -164,9 +166,6 @@ class SlcanCaptureControllerTest {
             assertNotNull(stopped)
             assertEquals(1, stopped!!.frameCount)
 
-            transport.mutableConnectionSession.value =
-                TransportConnectionSession(ConnectionState.CONNECTED, 3L)
-            testScheduler.runCurrent()
             assertFalse(controller.isCapturing)
             stream.stop()
         }

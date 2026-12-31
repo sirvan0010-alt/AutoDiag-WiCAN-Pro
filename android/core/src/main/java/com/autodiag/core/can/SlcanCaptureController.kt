@@ -56,9 +56,13 @@ class SlcanCaptureController(
                 }
             }
         }
+        val captureGeneration = stream.connectionSession.value.generation
         connectionJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             stream.connectionSession.collect { session ->
-                if (session.state != com.autodiag.core.transport.ConnectionState.CONNECTED) {
+                if (
+                    session.state != com.autodiag.core.transport.ConnectionState.CONNECTED ||
+                    session.generation != captureGeneration
+                ) {
                     synchronized(lock) {
                         if (capture.isCapturing) {
                             recordingJob?.cancel()
