@@ -5,8 +5,8 @@ import com.autodiag.core.can.mining.CanMiningExperiment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Owns the lifecycle bridge between the live SLCAN frame stream and the bounded
