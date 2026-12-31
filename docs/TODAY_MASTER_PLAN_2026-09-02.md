@@ -1705,7 +1705,14 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.6 Static analysis and workflow security
 
-Add Kotlin lint/static analysis (Ktlint/Detekt after baseline and configuration are agreed), CodeQL, Actionlint and zizmor. Review workflow permissions, third-party action pinning, untrusted input handling, artifact exposure and secret boundaries. Avoid duplicate scanners that add runtime without distinct coverage; do not introduce automatic dependency upgrades as a substitute for review.
+**Implementation status:** Implemented; exact-SHA CI and security-audit verification pending.
+
+- Added pinned ktlint 2.0.0 as a path-selected Kotlin/Gradle Kotlin DSL lint gate. It checks Android Kotlin sources and build scripts when Kotlin files change; workflow changes and manual full validation also run the complete lint baseline. The downloaded standalone binary is checked against the release SHA-256 before execution. Reports are retained as a CI artifact.
+- Added zizmor v1.34.0 in auditor mode alongside Actionlint. It audits every workflow whenever workflow definitions change; findings are emitted as CI annotations. Online audits are disabled in this job to keep results deterministic and avoid granting extra token permissions.
+- Pinned third-party GitHub Actions to reviewed immutable commit SHAs (checkout, setup-java, setup-python, upload-artifact, Gradle setup, github-script and CodeQL). Disabled persisted checkout credentials because subsequent steps do not need Git push credentials.
+- Reviewed workflow token scopes: Android CI and database validation remain read-only; CodeQL alone has security-events write; Feature Architect retains only contents read and issues write because it creates proposal issues.
+- Fixed shell template injection in Feature Architect: branch, SHA and dispatch focus are now passed through environment variables and printed as data, not interpolated into shell source. Its GitHub Script continues to consume focus through process.env.
+- No automatic dependency-upgrade workflow was added. Kotlin lint is a separate selected job; workflow security runs only when workflow files change, avoiding duplicate work on ordinary documentation or app-only changes.
 
 ### 43.7 Evidence and diagnostic-data auditor
 

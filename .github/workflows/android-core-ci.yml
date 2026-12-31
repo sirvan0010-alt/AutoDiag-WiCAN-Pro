@@ -37,10 +37,11 @@ jobs:
       simulator_tests: ${{ steps.paths.outputs.simulator_tests }}
       workflow_check: ${{ steps.paths.outputs.workflow_check }}
       docs_check: ${{ steps.paths.outputs.docs_check }}
+      kotlin_lint: ${{ steps.paths.outputs.kotlin_lint }}
       reason: ${{ steps.paths.outputs.reason }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
@@ -69,6 +70,7 @@ jobs:
           simulator_tests=false
           workflow_check=false
           docs_check=false
+          kotlin_lint=false
           reason="No Android build inputs changed; documentation/non-Android-only change."
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" && "$FULL_VALIDATION" == "true" ]]; then
@@ -77,6 +79,7 @@ jobs:
             app_build=true
             simulator_check=true
             workflow_check=true
+            kotlin_lint=true
             reason="Manual full validation requested."
           else
             if [[ "$EVENT_NAME" == "pull_request" ]]; then
@@ -133,6 +136,7 @@ jobs:
               app_build=true
               simulator_check=true
               workflow_check=true
+              kotlin_lint=true
               reason="No usable comparison base; conservative full validation."
             else
               git diff --name-only "$base...$head" > changed-files.txt
@@ -141,6 +145,9 @@ jobs:
 
               while IFS= read -r file; do
                 [[ -z "$file" ]] && continue
+                if [[ "$file" == *.kt || "$file" == *.kts || "$file" == .github/workflows/* ]]; then
+                  kotlin_lint=true
+                fi
 
                 # Narrow path rules intentionally precede broad fallbacks below.
                 # shellcheck disable=SC2221,SC2222
@@ -272,6 +279,7 @@ jobs:
             echo "simulator_tests=$simulator_tests"
             echo "workflow_check=$workflow_check"
             echo "docs_check=$docs_check"
+            echo "kotlin_lint=$kotlin_lint"
             echo "reason=$reason"
           } >> "$GITHUB_OUTPUT"
 
@@ -288,6 +296,7 @@ jobs:
             echo "- App debug build: $app_build"
             echo "- Simulator compile/tests: $simulator_check"
             echo "- Workflow lint: $workflow_check"
+            echo "- Kotlin lint: $kotlin_lint"
             echo "- Reason: $reason"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -305,14 +314,14 @@ jobs:
       CORE_TEST_CLASSES: ${{ needs.detect.outputs.core_test_classes }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: '8.9'
       - name: Run selected Core unit tests
@@ -329,7 +338,7 @@ jobs:
           gradle :core:testDebugUnitTest "${args[@]}"
       - name: Upload Core test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: core-unit-test-reports
           path: |
@@ -349,14 +358,14 @@ jobs:
         working-directory: android
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: '8.9'
       - name: Assemble Android app
@@ -373,14 +382,14 @@ jobs:
         working-directory: android
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: '8.9'
       - name: Compile simulator
@@ -389,6 +398,39 @@ jobs:
         if: needs.detect.outputs.simulator_tests == 'true'
         run: gradle :simulator:testDebugUnitTest --no-daemon --console=plain
 
+  kotlin-lint:
+    name: Kotlin and Gradle Kotlin DSL lint
+    needs: detect
+    if: needs.detect.outputs.kotlin_lint == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install pinned ktlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/ktlint/ktlint/releases/download/2.0.0/ktlint" -o /tmp/ktlint
+          echo "863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5  /tmp/ktlint" | sha256sum --check
+          chmod +x /tmp/ktlint
+          /tmp/ktlint --version
+      - name: Lint Kotlin sources and Gradle Kotlin DSL
+        shell: bash
+        run: |
+          set -euo pipefail
+          find android -type f \( -name '*.kt' -o -name '*.kts' \) ! -path '*/build/*' -print0 \
+            | xargs -0 -r /tmp/ktlint 2>&1 | tee ktlint-report.txt
+      - name: Upload Kotlin lint report
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ktlint-report
+          path: ktlint-report.txt
+          if-no-files-found: ignore
+          retention-days: 7
   workflow-check:
     name: GitHub Actions workflow lint
     needs: detect
@@ -397,7 +439,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Validate workflow files with actionlint
         shell: bash
         run: |
@@ -406,6 +448,14 @@ jobs:
           curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz" -o /tmp/actionlint.tar.gz
           tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
           /tmp/actionlint -color
+      - name: Audit workflow security with zizmor
+        uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # audited action commit
+        with:
+          version: "1.34.0"
+          persona: auditor
+          online-audits: false
+          advanced-security: false
+          annotations: true
 
   docs-validation:
     name: Czech help and documentation validation
@@ -415,7 +465,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Validate help coverage, links, examples and plan numbering
         run: python3 .github/scripts/validate_help_docs.py
 
@@ -429,6 +479,7 @@ jobs:
       - simulator-check
       - workflow-check
       - docs-validation
+      - kotlin-lint
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -440,6 +491,7 @@ jobs:
           SIMULATOR_RESULT: ${{ needs.simulator-check.result }}
           WORKFLOW_RESULT: ${{ needs.workflow-check.result }}
           DOCS_RESULT: ${{ needs.docs-validation.result }}
+          KOTLIN_RESULT: ${{ needs.kotlin-lint.result }}
         shell: bash
         run: |
           set -euo pipefail
@@ -447,10 +499,10 @@ jobs:
             echo "Path detection did not succeed: $DETECT_RESULT"
             exit 1
           }
-          for result in "$CORE_RESULT" "$APP_RESULT" "$SIMULATOR_RESULT" "$WORKFLOW_RESULT" "$DOCS_RESULT"; do
+          for result in "$CORE_RESULT" "$APP_RESULT" "$SIMULATOR_RESULT" "$WORKFLOW_RESULT" "$DOCS_RESULT" "$KOTLIN_RESULT"; do
             if [[ "$result" != "success" && "$result" != "skipped" ]]; then
               echo "A selected validation job did not pass: $result"
               exit 1
             fi
           done
-          echo "All selected Android and workflow validation jobs passed or were correctly skipped."
+          echo "All selected Android, Kotlin and workflow validation jobs passed or were correctly skipped."
