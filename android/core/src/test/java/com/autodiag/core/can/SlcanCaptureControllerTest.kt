@@ -132,7 +132,7 @@ class SlcanCaptureControllerTest {
         val controller = SlcanCaptureController(stream, CanCapture(clockNanos = { 1_000L }), backgroundScope)
         controller.start(nowNanos = 1_000L)
         testScheduler.runCurrent()
-        incoming.emit("t1231AA\\r".toByteArray())
+        incoming.emit("t1231AA\r".toByteArray())
         testScheduler.runCurrent()
         transport.mutableConnectionSession.value = TransportConnectionSession(ConnectionState.DISCONNECTED, 2L)
         testScheduler.runCurrent()
