@@ -4,12 +4,19 @@ on:
   push:
     paths:
       - 'diagnostics/**'
+      - 'diagnostic-data/**'
       - 'tools/validate_diagnostic_packs.py'
+      - 'tools/validate_diagnostic_data.py'
+      - 'tools/tests/test_validate_diagnostic_data.py'
       - '.github/workflows/diagnostic-database.yml'
   pull_request:
     paths:
       - 'diagnostics/**'
+      - 'diagnostic-data/**'
+      - '.github/workflows/diagnostic-database.yml'
       - 'tools/validate_diagnostic_packs.py'
+      - 'tools/validate_diagnostic_data.py'
+      - 'tools/tests/test_validate_diagnostic_data.py'
   schedule:
     - cron: '17 3 * * 1'
   workflow_dispatch:
@@ -35,6 +42,10 @@ jobs:
           python-version: '3.12'
       - name: Validate diagnostic packs
         run: python tools/validate_diagnostic_packs.py
+      - name: Audit diagnostic knowledge data
+        run: python tools/validate_diagnostic_data.py
+      - name: Test diagnostic data auditor
+        run: python -m unittest discover -s tools/tests -p "test_validate_diagnostic_data.py" -v
 
   update-policy:
     name: Explain scheduled source-review policy

@@ -1716,7 +1716,14 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.7 Evidence and diagnostic-data auditor
 
-Validate manifest counts against actual files, schema versions, candidate/source provenance, vehicle/ECU scope, verification-state transitions, duplicate IDs, broken references, missing hashes and conflicting definitions. Candidates must remain candidates until evidence supports promotion. The auditor reports findings; it must not silently rewrite diagnostic facts.
+**Implementation status:** Implemented; exact-SHA CI verification pending.
+
+- Added `tools/validate_diagnostic_data.py` to audit the versioned `diagnostic-data/` dataset without mutating source facts. It checks manifest schema/version and record counts, per-file SHA-256 integrity, unique IDs, verification-state values, source provenance, ECU/signal vehicle references and reconstruction-candidate evidence.
+- Added candidate promotion checks: `VERIFIED` requires wire/decoder evidence; optional status history must be valid, monotonic and end at the current state. `REJECTED` is terminal. Candidate records remain separate from production definitions.
+- Added regression tests for count mismatch, hash mismatch, broken provenance, broken vehicle references, duplicate IDs and premature promotion. The diagnostic database workflow now runs both the existing pack validator and the new auditor/tests when `diagnostic-data/**` changes.
+- Corrected the existing manifest's signal count from 29 to the actual 14, aligned the manifest dataset version to 0.1.2, and populated SHA-256 hashes for all four normalized data files. One signal currently lacks explicit vehicle scope; it is surfaced as a warning, not silently assigned to a vehicle.
+- The audit is read-only: it reports errors/warnings and never edits definitions, changes verification state or enables a diagnostic request. It does not claim that a candidate or metadata definition is validated against a physical vehicle.
+
 
 ### 43.8 Hardware integration gate
 
