@@ -1493,9 +1493,11 @@ The same pipeline must support ICE, hybrid, PHEV and EV vehicles.
 
 **Priority:** P0 / highest active implementation stream. Target hardware is WiCAN PRO; the initial reference vehicle is Tesla Model Y Performance 2023. No undocumented vehicle-specific CAN IDs, bit meanings, units or commands are assumed.
 
+**Authoritative product boundary (2026-12-31): CAN Learning is passive; executing the functions created from that learning is not.** The learning/capture path observes CAN RX and never transmits. The finished product must also support controlled, authorized CAN TX through the separate Verified CAN Command Provider defined in section 42.0. A blanket RX-only restriction on the whole application or on all automation is incorrect. Read-only diagnostics remain a separate path. No captured raw frame is automatically replayed or promoted into an executable command.
+
 ### 41.1 Product goal and learning workflow
 
-1. Connect WiCAN PRO through a firmware-verified passive CAN RX path.
+1. Connect WiCAN PRO through a firmware-verified passive CAN RX path for learning and capture. This RX-only constraint applies to observation, not to the separate execution path.
 2. Start a bounded capture and record capture quality, transport, firmware, bitrate and timestamps.
 3. Record an operator marker immediately before and after a manually performed vehicle action.
 4. Build non-overlapping baseline, event and post-event settling windows.
@@ -1528,15 +1530,15 @@ The same pipeline must support ICE, hybrid, PHEV and EV vehicles.
 
 ### 41.4 UI and evidence requirements
 
-The UI has five linked areas: CAN Learning (adapter/RX-only/capture quality), Experiment (timeline/markers/repeats), Analysis (candidate changes and source frames), Event Library (scope/provenance/status) and Automation Builder (trigger/conditions/provider/dry-run/audit). User-facing text is Czech-first and explains candidate, confidence and verification.
+The UI has five linked areas: CAN Learning (adapter/RX capture quality; RX-only), Experiment (timeline/markers/repeats), Analysis (candidate changes and source frames), Event Library (scope/provenance/status) and Automation Builder (trigger/conditions/provider/dry-run/audit plus the separately authorized active action path). User-facing text is Czech-first and explains candidate, confidence, verification and the distinction between observing a signal and executing a verified vehicle action.
 
 A single experiment is never enough to claim semantic certainty. Preserve exact frame/time references and raw evidence. Shareable profiles omit VIN, credentials, device secrets and precise location by default.
 
 ### 41.5 Safety invariants
 
-- Passive capture is RX-only and never emits a CAN frame or diagnostic request.
+- Passive CAN capture is strictly RX-only and never emits a CAN frame or diagnostic request.
 - Read-only OBD/UDS requests are a separate, explicitly started diagnostic session.
-- Approved vehicle-control TX is a third, separate path governed by section 42.0.
+- Approved vehicle-control TX is a required product capability for executing created vehicle functions. It is a third, separate path governed by section 42.0; it is not prohibited by the RX-only capture rule.
 - Never replay captured frames to a live vehicle.
 - A correlated frame is a hypothesis, not proof of causation or a command.
 - No immobilizer/key-pairing/security-gateway bypass or authentication circumvention.
@@ -1557,7 +1559,7 @@ A single experiment is never enough to claim semantic certainty. Preserve exact 
 
 ## 42.0 Programmable buttons and controlled CAN TX
 
-**Decision:** recorded 2026-12-20. The former blanket prohibition of CAN TX is superseded. Controlled CAN TX is allowed only through a dedicated, reviewed command boundary. This does not change the RX-only nature of passive capture.
+**Decision:** recorded 2026-12-20. The former blanket prohibition of CAN TX is superseded. Controlled CAN TX is an intended product capability, required for executing user-created vehicle functions, and is allowed only through a dedicated, reviewed command boundary. This does not change the RX-only nature of passive capture.
 
 ### 42.1 Separate providers and data paths
 
@@ -1681,15 +1683,17 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 **Implementation status:** VERIFIED on code SHA `ec28c31245f6434d91f2ec9a66a6e02497ab3eff`. The legacy top-level `core/` source tree is not included in `android/settings.gradle.kts`; this point governs the active Android `:core` and `:simulator` modules.
 
+**Scope clarification (2026-12-31):** The implementation described below is an interim safety gate, not the final product capability boundary. On that historical SHA, `WRITE_COMMAND` was intentionally blocked because the production TX provider had not yet been implemented. This temporary block must be lifted only by implementing and validating the controlled-TX path in section 42.0. It must not be interpreted as a permanent ban on active vehicle commands or as a requirement that the finished application remain passive.
+
 - `WiCanTransport` exposes `sendDiagnosticRequest(ReadOnlyDiagnosticRequest)`, not generic `send(ByteArray)`. Request construction is private and the parser accepts only a strict allowlist of adapter setup/query commands and read-only OBD services (01, 03, 06, 07, 09, 0A). Write/control services (04, 08 and UDS write/control services), arbitrary AT commands, malformed text and control-character injection are rejected before reaching the transport.
 - TCP, simulator, replay and diagnostic-capture decorator implementations accept only that typed request. Raw serialization remains internal to the transport module, and the TCP transport refuses diagnostic writes unless it is explicitly connected in ELM327 mode. Replay remains a local fixture-driven test transport; it cannot route output to a live transport.
 - SLCAN capture/decoder/mining APIs remain receive-only and expose no transmit method. Capture markers are annotations, not commands.
 - Added the opaque `VerifiedCanCommand` / `VerifiedCanCommandProvider` contract. The command carries vehicle scope, definition revision, verification evidence and explicit operator-authorization reference, but no raw CAN ID/frame/payload. No production provider is implemented or enabled.
-- Automation rules continue to default to disabled and `READ_LOG_ANALYZE`; `WRITE_COMMAND` remains blocked by the evaluator even when a rule is manually marked enabled. A CAN mining candidate has no direct adapter to the executable semantic-signal/action path.
-- Focused regression tests now also verify that TCP sends a validated read-only ELM327 request with the exact terminator, refuses the same request in SLCAN mode without sending bytes, rejects non-positive command expiry metadata, and keeps `WRITE_COMMAND` blocked even when a rule and its trigger are enabled.
+- On the verified SHA, automation rules default to disabled and `WRITE_COMMAND` is blocked because no production TX provider is implemented yet. This is an interim implementation state. The target is to enable only explicitly authorized, verified semantic commands through the section 42.0 provider and policy gate; raw mining candidates must never connect directly to executable actions.
+- Focused regression tests on that SHA verify read-only ELM327 request framing, refusal of diagnostic writes in SLCAN mode, rejection of non-positive command expiry metadata, and the temporary `WRITE_COMMAND` deny state. Future TX-provider tests must cover both authorization success for an exact verified command and fail-closed behavior for wrong vehicle/build, missing consent, stale preconditions, expired authorization, rate-limit violations, cancellation and uncertain outcomes.
 - **Exact-SHA verification:** Android Core CI run [52854431164](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52854431164) passed, including Core unit-test job `163620070152` and the aggregate `Android CI result`. The selected classes were `AutomationSafetyBoundaryTest`, `VerifiedCanCommandTest`, `ReadOnlyDiagnosticRequestTest` and `TcpWiCanTransportTest`; Gradle reported `BUILD SUCCESSFUL in 1m 40s`. CodeQL run [52854431148](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52854431148) also passed on the same SHA. Test reports are retained as artifact [18283597164](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52854431164/artifacts/18283597164).
 - App build, simulator compile/tests and workflow lint were skipped by the path selector because this validation commit changed only focused Core test sources. The CodeQL build and focused Core test job both ran successfully. This point does not claim a full 98-class Core suite or physical hardware validation.
-- Any future provider requires its own independent review, runtime authorization and expiry enforcement, bench validation and explicit hardware gate; no real-vehicle TX is introduced by this point.
+- No production CAN TX provider was implemented by this point. The required next implementation must add the controlled provider, policy enforcement, bench validation and explicit physical-hardware gate described in sections 42.0 and 43.8. The absence of TX in this historical commit is not the final product requirement.
 
 ### 43.5 Help and documentation validation
 
@@ -1716,18 +1720,27 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.7 Evidence and diagnostic-data auditor
 
-**Implementation status:** Implemented; exact-SHA CI verification pending.
+**Implementation status:** VERIFIED on exact source SHA `bdd3b883aa7319eb163153d5a6c5e0633a98b715` (2026-12-31).
 
 - Added `tools/validate_diagnostic_data.py` to audit the versioned `diagnostic-data/` dataset without mutating source facts. It checks manifest schema/version and record counts, per-file SHA-256 integrity, unique IDs, verification-state values, source provenance, ECU/signal vehicle references and reconstruction-candidate evidence.
 - Added candidate promotion checks: `VERIFIED` requires wire/decoder evidence; optional status history must be valid, monotonic and end at the current state. `REJECTED` is terminal. Candidate records remain separate from production definitions.
 - Added regression tests for count mismatch, hash mismatch, broken provenance, broken vehicle references, duplicate IDs and premature promotion. The diagnostic database workflow now runs both the existing pack validator and the new auditor/tests when `diagnostic-data/**` changes.
 - Corrected the existing manifest's signal count from 29 to the actual 14, aligned the manifest dataset version to 0.1.2, and populated SHA-256 hashes for all four normalized data files. One signal currently lacks explicit vehicle scope; it is surfaced as a warning, not silently assigned to a vehicle.
 - The audit is read-only: it reports errors/warnings and never edits definitions, changes verification state or enables a diagnostic request. It does not claim that a candidate or metadata definition is validated against a physical vehicle.
-
+- **Exact-SHA CI evidence:** Diagnostic database validation run [52950591456](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52950591456), Android Core CI run [52950591365](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52950591365) and CodeQL run [52950591391](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52950591391) all completed successfully on the exact source SHA above. Android Core CI correctly skipped Android-only build/test jobs because this change set did not modify Android sources.
 
 ### 43.8 Hardware integration gate
 
-Public hosted CI uses simulator/fixtures only. Physical WiCAN PRO testing is a separate, explicitly enabled gate on an authorized dedicated runner or manual operator session. Start with passive RX. Controlled TX requires its own approval and bench test; no public workflow sends commands to a real vehicle.
+**Target:** validate both halves of the product on physical WiCAN PRO: passive RX learning/capture and controlled TX execution of approved semantic vehicle actions. RX-only applies to the learning pipeline; it is not a restriction on the complete application.
+
+- Hosted public CI remains simulator/fixture-only and must never connect to a user's vehicle or send vehicle commands.
+- Hardware identity gate: record exact WiCAN PRO hardware revision, firmware/build, enabled CAN channel, bus mapping, bitrate, transport mode and adapter wiring. Unknown or mismatched values fail closed; do not silently change firmware or vehicle configuration.
+- RX gate: verify Listen-only/passive capture, timestamp continuity, frame-loss accounting, parser recovery and reconnect/session isolation.
+- TX bench gate: use an isolated bench/simulator target first. Verify the approved provider can transmit only a reviewed, vehicle-scoped command template; arbitrary raw frame/payload transmission and replay-to-live-vehicle remain unavailable to normal automation.
+- Command policy gate: require explicit opt-in and action-specific confirmation, exact vehicle/build scope, current preconditions, runtime authorization/expiry, bounded rate/burst, one-shot/idempotency, timeout/cancel, read-back and audit. Deny stale, unknown, unverified or out-of-scope commands. Never blind-retry an uncertain result.
+- Physical vehicle gate: after bench success, run only an explicitly approved, reversible, low-risk action with the vehicle stationary and under direct operator supervision. Confirm pre-state, command result and independent read-back; stop on unexpected response, bus errors or loss of communication. Expand the action catalogue only after each action has its own evidence and review. A real-vehicle write must never be the first test.
+- Completion evidence: attach exact hardware/firmware/vehicle scope, test protocol, command-definition revision, authorization evidence, before/after state, read-back, capture/log hashes, result and reviewer. Redact credentials and unrelated personal data.
+- **Current status:** design clarified; physical RX/TX validation and production provider implementation remain open. Do not mark 43.8 complete based on simulator tests or documentation alone.
 
 ### 43.9 Scheduled audit
 
