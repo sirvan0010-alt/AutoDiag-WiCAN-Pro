@@ -1744,7 +1744,14 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 ### 43.9 Scheduled audit
 
-A weekly audit may summarize stale documentation links, CI failures, untested modules, evidence gaps, safety-boundary changes and new TODO/FIXME debt. It may create a proposal/report for review; it must not autonomously modify safety-critical code, change verification states, commit or merge.
+**Implementation status:** Implemented; exact-HEAD CI verification pending.
+
+- Added a weekly Monday read-only project audit and manual dispatch workflow. It also runs on pull requests/pushes that change the audit or authoritative plan.
+- The deterministic Python auditor checks the presence of plan sections 43.1–43.10, the explicit passive CAN Learning / controlled TX product boundary, the hosted-CI simulator/fixture-only boundary and the presence of CI evidence links. It inventories TODO/FIXME/HACK debt as warnings, not automatic failures.
+- The workflow uploads the Markdown report as a 30-day artifact, including on test/audit failure when a report was produced. It has only `contents: read`, no issue/PR write permissions, no automatic edits and no commit/merge behavior.
+- Scope limitation: this static audit does not fetch external links, query GitHub run conclusions, infer untested code coverage or validate physical WiCAN/vehicle behavior. Those require separate exact-SHA CI review and the 43.8 hardware gate. A PASS is not a safety or hardware certification.
+- Regression tests cover missing plan, missing safety boundaries, debt warning semantics and report disclaimers.
+- **Verification:** pending on the resulting exact commit SHA.
 
 ### 43.10 CI evidence and artifacts
 

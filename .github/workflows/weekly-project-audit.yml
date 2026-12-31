@@ -1,0 +1,50 @@
+name: Weekly project health audit
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'docs/TODAY_MASTER_PLAN_2026-09-02.md'
+      - 'tools/weekly_project_audit.py'
+      - 'tools/tests/test_weekly_project_audit.py'
+      - '.github/workflows/weekly-project-audit.yml'
+  push:
+    paths:
+      - 'docs/TODAY_MASTER_PLAN_2026-09-02.md'
+      - 'tools/weekly_project_audit.py'
+      - 'tools/tests/test_weekly_project_audit.py'
+      - '.github/workflows/weekly-project-audit.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-project-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Read-only project audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Run weekly project audit
+        run: python tools/weekly_project_audit.py --output weekly-project-audit.md
+      - name: Test weekly project audit
+        run: python -m unittest tools.tests.test_weekly_project_audit -v
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: weekly-project-audit
+          path: weekly-project-audit.md
+          if-no-files-found: warn
+          retention-days: 30
