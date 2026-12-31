@@ -10,8 +10,8 @@ on:
   schedule:
     - cron: '0 9 * * 1'   # Monday 09:00 UTC
 
- # Repository reads are global; issue creation is scoped to the proposal job.
-permissions:
+# Repository reads are global; issue creation is scoped to the proposal job.
+permissions: # Explicit least-privilege permissions required by this workflow.
   contents: read
 
 concurrency:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   propose-improvements:
     name: Create improvement proposal issue
-    permissions:
+    permissions: # Job-scoped permissions required only by this job.
       contents: read
       issues: write
     runs-on: ubuntu-latest
