@@ -3,6 +3,7 @@ package com.autodiag.core.can
 import com.autodiag.core.transport.ConnectionState
 import com.autodiag.core.transport.TransportConfig
 import com.autodiag.core.transport.TransportConnectionSession
+import com.autodiag.core.transport.ReadOnlyDiagnosticRequest
 import com.autodiag.core.transport.TransportMetrics
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +23,8 @@ class SlcanCaptureControllerTest {
         runTest {
             val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
             val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
-            val controller = SlcanCaptureController(
+            val controller =
+                SlcanCaptureController(
                 stream = stream,
                 capture = CanCapture(clockNanos = { 1_000L }),
                 scope = backgroundScope,
@@ -36,8 +38,18 @@ class SlcanCaptureControllerTest {
             val session = controller.stop()
             assertNotNull(session)
             assertEquals(1, session!!.frameCount)
-            assertEquals(0x123L, session.records.single().frame.id)
-            assertEquals("2A 55", session.records.single().frame.hex())
+            assertEquals(
+                0x123L,
+                session.records
+                    .single()
+                    .frame.id,
+            )
+            assertEquals(
+                "2A 55",
+                session.records
+                    .single()
+                    .frame.hex(),
+            )
             assertFalse(controller.isCapturing)
             stream.stop()
         }
@@ -48,7 +60,8 @@ class SlcanCaptureControllerTest {
             var now = 1_000L
             val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
             val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
-            val controller = SlcanCaptureController(
+            val controller =
+                SlcanCaptureController(
                 stream = stream,
                 capture = CanCapture(clockNanos = { now }),
                 scope = backgroundScope,
@@ -72,7 +85,12 @@ class SlcanCaptureControllerTest {
             val session = controller.stop()
             assertNotNull(session)
             assertEquals(1, session!!.frameCount)
-            assertEquals("BB", session.records.single().frame.hex())
+            assertEquals(
+                "BB",
+                session.records
+                    .single()
+                    .frame.hex(),
+            )
             stream.stop()
         }
 
@@ -82,7 +100,8 @@ class SlcanCaptureControllerTest {
             var now = 1_000L
             val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
             val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
-            val controller = SlcanCaptureController(
+            val controller =
+                SlcanCaptureController(
                 stream = stream,
                 capture = CanCapture(clockNanos = { now }),
                 scope = backgroundScope,
@@ -98,11 +117,12 @@ class SlcanCaptureControllerTest {
             val session = controller.stop()
             assertNotNull(session)
 
-            val experiment = controller.createExperiment(
-                "exp-1",
-                "Unlock observation",
-                session!!,
-            )
+            val experiment =
+                controller.createExperiment(
+                    "exp-1",
+                    "Unlock observation",
+                    session!!,
+                )
             val windows = experiment.windowsFor("trial-1", 50L, 50L)
             assertNotNull(windows)
             assertEquals(started.id, windows!!.startMarkerId)
@@ -118,7 +138,8 @@ class SlcanCaptureControllerTest {
         runTest {
             val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
             val stream = SlcanCanFrameStream(FakeTransport(incoming), backgroundScope)
-            val controller = SlcanCaptureController(
+            val controller =
+                SlcanCaptureController(
                 stream = stream,
                 capture = CanCapture(),
                 scope = backgroundScope,
@@ -145,7 +166,8 @@ class SlcanCaptureControllerTest {
             val incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 4)
             val transport = FakeTransport(incoming)
             val stream = SlcanCanFrameStream(transport, backgroundScope)
-            val controller = SlcanCaptureController(
+            val controller =
+                SlcanCaptureController(
                 stream = stream,
                 capture = CanCapture(clockNanos = { 1_000L }),
                 scope = backgroundScope,
@@ -182,11 +204,10 @@ class SlcanCaptureControllerTest {
         override val metrics: StateFlow<TransportMetrics> = MutableStateFlow(TransportMetrics())
 
         override suspend fun connect(config: TransportConfig) = Result.success(Unit)
+
         override suspend fun disconnect() = Unit
 
-        override suspend fun sendDiagnosticRequest(
-            request: com.autodiag.core.transport.ReadOnlyDiagnosticRequest,
-        ) = Result.success(Unit)
+        override suspend fun sendDiagnosticRequest(request: ReadOnlyDiagnosticRequest) = Result.success(Unit)
 
         override fun observeIncoming(): Flow<ByteArray> = incoming
     }

@@ -34,7 +34,10 @@ class SlcanCaptureController(
     val isPaused: Boolean get() = synchronized(lock) { paused }
 
     fun start(nowNanos: Long? = null) {
-        check(stream.connectionSession.value.state == com.autodiag.core.transport.ConnectionState.CONNECTED) {
+        check(
+            stream.connectionSession.value.state ==
+                com.autodiag.core.transport.ConnectionState.CONNECTED,
+        ) {
             "SLCAN transport must be connected before capture starts"
         }
         check(recordingJob == null || recordingJob?.isActive != true) {
@@ -49,33 +52,35 @@ class SlcanCaptureController(
             markers.clear()
             nextMarkerId = 1L
         }
-        recordingJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            stream.frames.collect { frame ->
-                synchronized(lock) {
-                    if (!paused) capture.record(frame, clockNanos())
-                }
-            }
-        }
-        val captureGeneration = stream.connectionSession.value.generation
-        connectionJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            stream.connectionSession.collect { session ->
-                if (
-                    session.state != com.autodiag.core.transport.ConnectionState.CONNECTED ||
-                    session.generation != captureGeneration
-                ) {
+        recordingJob =
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                stream.frames.collect { frame ->
                     synchronized(lock) {
-                        if (capture.isCapturing) {
-                            recordingJob?.cancel()
-                            recordingJob = null
-                            paused = false
-                            captureStartNanos = null
-                            completedSession = capture.stop()
-                        }
+                        if (!paused) capture.record(frame, clockNanos())
                     }
-                    this.cancel()
                 }
             }
-        }
+        val captureGeneration = stream.connectionSession.value.generation
+        connectionJob =
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                stream.connectionSession.collect { session ->
+                    if (
+                        session.state != com.autodiag.core.transport.ConnectionState.CONNECTED ||
+                        session.generation != captureGeneration
+                    ) {
+                        synchronized(lock) {
+                            if (capture.isCapturing) {
+                                recordingJob?.cancel()
+                                recordingJob = null
+                                paused = false
+                                captureStartNanos = null
+                                completedSession = capture.stop()
+                            }
+                        }
+                        this.cancel()
+                    }
+                }
+            }
     }
 
     fun pause() {
@@ -99,27 +104,42 @@ class SlcanCaptureController(
         label: String,
         note: String? = null,
         nowNanos: Long = clockNanos(),
-    ): CanMiningEventMarker = addMarker(
-        trialId, CanMiningEventMarker.Kind.ACTION_STARTED, label, note, nowNanos
-    )
+    ): CanMiningEventMarker =
+        addMarker(
+            trialId = trialId,
+            kind = CanMiningEventMarker.Kind.ACTION_STARTED,
+            label = label,
+            note = note,
+            nowNanos = nowNanos,
+        )
 
     fun markActionCompleted(
         trialId: String,
         label: String,
         note: String? = null,
         nowNanos: Long = clockNanos(),
-    ): CanMiningEventMarker = addMarker(
-        trialId, CanMiningEventMarker.Kind.ACTION_COMPLETED, label, note, nowNanos
-    )
+    ): CanMiningEventMarker =
+        addMarker(
+            trialId = trialId,
+            kind = CanMiningEventMarker.Kind.ACTION_COMPLETED,
+            label = label,
+            note = note,
+            nowNanos = nowNanos,
+        )
 
     fun addNote(
         trialId: String,
         label: String,
         note: String? = null,
         nowNanos: Long = clockNanos(),
-    ): CanMiningEventMarker = addMarker(
-        trialId, CanMiningEventMarker.Kind.NOTE, label, note, nowNanos
-    )
+    ): CanMiningEventMarker =
+        addMarker(
+            trialId = trialId,
+            kind = CanMiningEventMarker.Kind.NOTE,
+            label = label,
+            note = note,
+            nowNanos = nowNanos,
+        )
 
     private fun addMarker(
         trialId: String,
@@ -127,20 +147,21 @@ class SlcanCaptureController(
         label: String,
         note: String?,
         nowNanos: Long,
-    ): CanMiningEventMarker = synchronized(lock) {
-        check(capture.isCapturing) { "Markers require an active capture session" }
-        check(!paused) { "Markers cannot be added while capture is paused" }
-        val start = requireNotNull(captureStartNanos) { "Capture start timestamp is missing" }
-        require(nowNanos >= start) { "Marker timestamp precedes capture start" }
-        CanMiningEventMarker(
-            id = "marker-${nextMarkerId++}",
-            trialId = trialId,
-            kind = kind,
-            offsetNanos = nowNanos - start,
-            label = label,
-            note = note,
-        ).also(markers::add)
-    }
+    ): CanMiningEventMarker =
+        synchronized(lock) {
+            check(capture.isCapturing) { "Markers require an active capture session" }
+            check(!paused) { "Markers cannot be added while capture is paused" }
+            val start = requireNotNull(captureStartNanos) { "Capture start timestamp is missing" }
+            require(nowNanos >= start) { "Marker timestamp precedes capture start" }
+            CanMiningEventMarker(
+                id = "marker-${nextMarkerId++}",
+                trialId = trialId,
+                kind = kind,
+                offsetNanos = nowNanos - start,
+                label = label,
+                note = note,
+            ).also(markers::add)
+        }
 
     fun snapshot(): CanCaptureSession? = synchronized(lock) { capture.snapshot() ?: completedSession }
 
@@ -151,9 +172,15 @@ class SlcanCaptureController(
         id: String,
         label: String,
         session: CanCaptureSession,
-    ): CanMiningExperiment = synchronized(lock) {
-        CanMiningExperiment(id, label, session, markers.toList())
-    }
+    ): CanMiningExperiment =
+        synchronized(lock) {
+            CanMiningExperiment(
+                id = id,
+                label = label,
+                session = session,
+                markers = markers.toList(),
+            )
+        }
 
     fun stop(): CanCaptureSession? {
         recordingJob?.cancel()
