@@ -23,11 +23,11 @@
   "integrity": {
     "algorithm": "SHA-256",
     "files": {
-      "vehicles.json": "9304947400dcf9e6a8bb650ef66ac170a5f9bbc0c0908cb59aff8df85aaefd35",
-      "ecus.json": "95db7b68b09df7611027d0aca1ff4432fc72697cc9c09bb9424cd82fabbfabbf",
-      "signals.json": "fad199b954dd19dbda52e9d214691306588fde38b2cb585d55959ae723afd410",
-      "dtcs.json": "db9ab4ee429f342d4086b780174b95106628071589ef21e3082c11043214b679",
-      "reconstruction/candidate_signals_ev.json": "976c69bb90234c117b966851e88bf6b04964c53550868a5f73ab1eda12d14c5e"
+      "vehicles.json": "6002ade76e67b990e5674642c0b573cb406ce03d0dcb648b1fca82582740c4d0",
+      "ecus.json": "28baa35eb76ca1b0aa18bcffdfb5133f5e77a6ac02a712a165326a877654b9d2",
+      "signals.json": "49e7969d413e3178194ebbf7c2dbffa17a2f5b1dee6d00b84fffa4de4020886d",
+      "dtcs.json": "5bef8b75daf7f17691cc30904c5483a214ea356c36ad381c7167fc9e0b228345",
+      "reconstruction/candidate_signals_ev.json": "b6dcc51d817b251d499334b29b95599b598a3ea514ce0175e8cbd3a5dcfed957"
     }
   },
   "notes": "Initial seed from PHEV Watchdog Lite reverse-engineering. All entries UNVERIFIED. No CAN/PID/DID requests invented."
