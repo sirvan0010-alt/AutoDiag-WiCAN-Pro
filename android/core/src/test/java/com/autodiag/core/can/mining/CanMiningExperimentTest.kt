@@ -16,9 +16,9 @@ class CanMiningExperimentTest {
             label = "Manual unlock observation",
             capture =
                 CanCaptureSession(
-                startedAtNanos = 1_000L,
-                records = emptyList(),
-            ),
+                    startedAtNanos = 1_000L,
+                    records = emptyList(),
+                ),
             markers = markers,
         )
 
@@ -161,7 +161,7 @@ class CanMiningExperimentTest {
                         CanCaptureRecord(250L, CanFrame(0x123L, byteArrayOf(0x01))),
                         CanCaptureRecord(320L, CanFrame(0x123L, byteArrayOf(0x01))),
                     ),
-                ),
+            ),
             )
         val experiment =
             CanMiningExperiment(
@@ -185,7 +185,7 @@ class CanMiningExperimentTest {
                             "Unlock completed",
                         ),
                     ),
-                ),
+            ),
             )
 
         val windows = requireNotNull(experiment.windowsFor("trial-1", 100L, 100L))
