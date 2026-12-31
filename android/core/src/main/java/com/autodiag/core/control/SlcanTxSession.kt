@@ -52,11 +52,12 @@ internal class SlcanTxSession(
             }
             state = SlcanTxSessionState.OPENING
             val result = exchange("O\\r")
-            state =\n                if (result.isSuccess) {
-                SlcanTxSessionState.OPEN
-            } else {
-                SlcanTxSessionState.FAULTED
-            }
+            state =
+                if (result.isSuccess) {
+                    SlcanTxSessionState.OPEN
+                } else {
+                    SlcanTxSessionState.FAULTED
+                }
             result
         }
 
@@ -88,11 +89,12 @@ internal class SlcanTxSession(
             }
             state = SlcanTxSessionState.CLOSING
             val result = exchange("C\\r")
-            state =\n                if (result.isSuccess) {
-                SlcanTxSessionState.CLOSED
-            } else {
-                SlcanTxSessionState.FAULTED
-            }
+            state =
+                if (result.isSuccess) {
+                    SlcanTxSessionState.CLOSED
+                } else {
+                    SlcanTxSessionState.FAULTED
+                }
             result
         }
 

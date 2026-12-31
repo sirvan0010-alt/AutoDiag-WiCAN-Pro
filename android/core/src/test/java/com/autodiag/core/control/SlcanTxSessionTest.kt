@@ -46,9 +46,10 @@ class SlcanTxSessionTest {
             val session = SlcanTxSession(channel)
 
             assertTrue(session.open().isSuccess)
-            val sent = session.sendDataFrame(
-                CanFrame(0x123, byteArrayOf(0x0A, 0xBB.toByte())),
-            )
+            val sent =
+                session.sendDataFrame(
+                    CanFrame(0x123, byteArrayOf(0x0A, 0xBB.toByte())),
+                )
             assertTrue(sent.isSuccess)
             assertTrue(session.close().isSuccess)
 
@@ -110,12 +111,13 @@ class SlcanTxSessionTest {
     @Test
     fun recoveryRequiresDisconnectedChannelAndNeverReplays() =
         runBlocking {
-            val channel = FakeChannel(
-                mutableListOf(
-                    Result.success(Unit),
-                    Result.failure(IllegalStateException("ACK timeout")),
-                ),
-            )
+            val channel =
+                FakeChannel(
+                    mutableListOf(
+                        Result.success(Unit),
+                        Result.failure(IllegalStateException("ACK timeout")),
+                    ),
+                )
             val session = SlcanTxSession(channel)
             assertTrue(session.open().isSuccess)
             assertTrue(session.sendDataFrame(CanFrame(0x123, byteArrayOf(0x01))).isFailure)
