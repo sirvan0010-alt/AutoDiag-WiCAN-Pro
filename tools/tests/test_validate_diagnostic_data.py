@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from validate_diagnostic_data import audit_dataset
+from tools.validate_diagnostic_data import audit_dataset
 
 
 class DiagnosticDataAuditTest(unittest.TestCase):
