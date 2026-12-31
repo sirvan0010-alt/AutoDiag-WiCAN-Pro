@@ -1620,6 +1620,30 @@ Driver-assistance actions (steering, braking, acceleration, Autopilot or lane ch
 
 The target example is a rear-button double press followed by a configurable 5/10/15-second countdown. Any further press, cancel action, loss of connection or failed precondition cancels it. Immediately before execution, re-check Park state, liftgate state, provider health and required safety conditions. The first implementation ends in hold-to-confirm; unattended close stays disabled until separate safety review. After one approved command, read back state and report success, rejection or uncertain outcome. The user must supervise movement and ensure the area is clear.
 
+
+### 42.7 Approved default button-function catalogue
+
+**Decision:** user-approved initial catalogue (2026-12-31). These ten functions are the first product/UI candidates for programmable physical buttons. This is a practical starting set, not a statistically proven popularity ranking.
+
+1. **Glovebox — open the glovebox.** Expose only where the exact vehicle/build supports a verified provider and safe preconditions.
+2. **Acceleration mode — select a supported drive/acceleration mode.** The app must show the exact available modes for the vehicle; do not assume names or availability.
+3. **Regenerative braking — select a supported regen level.** Levels and semantics are vehicle/software-specific and must come from verified capability data.
+4. **Mirrors — fold/unfold side mirrors.** Confirm current state and vehicle/park conditions before execution.
+5. **Battery preconditioning — request battery preconditioning.** Require verified support, clear status/energy implications and cancellation behavior.
+6. **Charge-port unlock — unlock the charging connector/port.** Require a verified charging/connector state and report the resulting state.
+7. **Rear trunk — open the rear liftgate.** Require vehicle stationary/parked state, obstruction/safety checks where available and explicit action confirmation.
+8. **Front trunk — open the front trunk/frunk.** Require verified vehicle capability, parked state and explicit confirmation.
+9. **Seat heating — set supported seat-heating state/level.** Identify the seat and available levels explicitly; do not assume all seats or levels exist.
+10. **Hazard lights — toggle or set hazard warning lights.** Prefer explicit ON/OFF semantics over an ambiguous toggle when the provider supports state-aware control.
+
+**Implementation and compatibility rules:**
+- These are semantic UI actions, not CAN IDs, payloads or ready-to-send commands. No CAN identifier, bit layout, payload, endpoint or undocumented protocol behavior is inferred by this catalogue.
+- For each function, resolve availability and execution provider independently for the exact vehicle model, year, build, software/firmware and region. Tesla Model Y Performance 2023 is the initial reference vehicle, not proof that every listed function is available on it.
+- Prefer the official Tesla Fleet API where it supports the exact operation. Use the Verified CAN Command Provider only after the command has independent evidence, exact scope and a completed safety review.
+- Require explicit opt-in, action-specific confirmation, live precondition checks, bounded execution, timeout/cancel, read-back and audit. Fail closed for unknown, stale, unsupported or out-of-scope capabilities; never blind-retry an uncertain result.
+- Show unsupported functions as unavailable rather than silently substituting a different action. Simulation/dry-run may display the catalogue before live providers are approved; live execution remains disabled until its provider and evidence gates pass.
+- These ten defaults do not authorize driver-assistance control, arbitrary raw CAN transmission, captured-frame replay or security/immobilizer bypass.
+
 ---
 
 ## 43.0 CI, automated help, CAN communication, quality checks and audit
@@ -1752,11 +1776,11 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 - Added `docs/reference/WICAN_SLCAN_TX_PROTOCOL.md`. The upstream source is treated as a protocol reference only; firmware 4.52 stable and 6.0 beta compatibility are not assumed identical.
 - Scope: fake-channel unit tests only. No TCP adapter, production command provider, Tesla command definition, live CAN transmission or physical hardware validation is claimed.
 
-### 43.9 Scheduled audit
+### 43.9 On-demand read-only project audit
 
 **Status: VERIFIED.** Exact source SHA: `c19a394e7d63b696f63e148169143ea4638dc0f7`.
 
-- Weekly Monday read-only project audit and manual dispatch workflow are implemented. The workflow also runs on pull requests/pushes that change the audit or authoritative plan.
+- The automatic weekly schedule has been removed by user decision (2026-12-31). The read-only audit remains available through manual dispatch and runs on pull requests/pushes that change the audit or authoritative plan.
 - The deterministic Python auditor checks the presence of plan sections 43.1–43.10, the explicit passive CAN Learning / controlled TX product boundary, the hosted-CI simulator/fixture-only boundary and the presence of CI evidence links. It inventories TODO/FIXME/HACK debt as warnings, not automatic failures.
 - The workflow uploads the Markdown report as a 30-day artifact. It has only `contents: read`, no issue/PR write permissions, no automatic edits and no commit/merge behavior.
 - Scope limitation: this static audit does not fetch external links, query GitHub run conclusions, infer untested code coverage or validate physical WiCAN/vehicle behavior. A PASS is not a safety or hardware certification.
@@ -1768,7 +1792,7 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 **Status: VERIFIED.** Implementation and exact-HEAD CI verified on source SHA `3a1d51b2234d0da53965ec55e0d1af2faa9dce5b`.
 
 - Android Core CI run [52964422628](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52964422628) — **SUCCESS**.
-- Weekly project health audit run [52964422644](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52964422644) — **SUCCESS**.
+- Project health audit run [52964422644](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52964422644) — **SUCCESS**.
 - Diagnostic database validation run [52964422667](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52964422667) — **SUCCESS**.
 - CodeQL Advanced Security run [52964422647](https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/actions/runs/52964422647) — **SUCCESS**, including build and analysis.
 - Evidence manifest/summary and SHA/run-specific artifacts were verified to exist for the corresponding CI runs. The artifacts preserve the distinction between passed, skipped and not-selected jobs; they do not claim physical hardware validation or generated coverage.
@@ -1776,7 +1800,7 @@ Automated protocol checks must continue to cover SLCAN fragmentation, CR/LF boun
 
 - Android Core CI now creates a machine-readable `manifest.json` and Markdown summary for every run, including failed runs. The evidence records repository, exact commit SHA, workflow run ID/URL, attempt, event/ref, selected test scope and each selected/skipped job result. Skipped jobs are explicitly not represented as passed.
 - The evidence bundle is uploaded under a SHA- and run-specific artifact name with 30-day retention. Its scope disclaimer distinguishes independent CodeQL analysis and physical WiCAN/vehicle validation.
-- Core unit-test reports, Kotlin lint output, Actionlint output, simulator test reports and the Android debug APK are uploaded as separate SHA/run-specific artifacts with 7-day retention where applicable. Existing weekly audit report remains retained for 30 days.
+- Core unit-test reports, Kotlin lint output, Actionlint output, simulator test reports and the Android debug APK are uploaded as separate SHA/run-specific artifacts with 7-day retention where applicable. Project audit reports remain retained for 30 days.
 - CodeQL findings remain published through GitHub code scanning (its own exact-SHA workflow), rather than duplicating SARIF as an ordinary build artifact.
 - Hosted CI remains simulator/fixture-only: no real vehicle connection or CAN transmission is performed.
 - Coverage is not fabricated: no coverage report is claimed until a coverage tool/report is configured and actually generated. CAN fixture audit outputs are represented by their dedicated test job logs/results; no claim of physical capture evidence is made.
@@ -1956,10 +1980,10 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - **43.3 final verification:** exact code SHA `89ff650e237ebca982a6804eb27f8fcdc5515468`. Android Core CI run `52848949594` passed; `CanGoldenFixtureTest` and `SlcanCodecTest` were selected and `:core:testDebugUnitTest` reported `BUILD SUCCESSFUL`. The aggregate `Android CI result` job passed. CodeQL run `52848949611` passed. App build, simulator compile/tests and workflow lint were correctly skipped by the change classifier because this exact diff contained only Core test/fixture/documentation changes; the workflow lint for the selector change had passed in the prior workflow-validation run. The extended-data SLCAN fixture correction is therefore verified, and 43.3 is closed. This run's changed-file set did not include the 43.4 production implementation files, so 43.4 remains separately pending exact-SHA verification.
 
 
-## CI policy update — change-scoped checks and scheduled full validation
+## CI policy update — change-scoped checks and manual full validation
 
 - Regular PR updates select validation from the changed files: changed Core test classes run directly; mapped Core production files run their corresponding regression classes and dependent compile/build checks; workflow-only, documentation-only, app-only and simulator-only changes do not trigger unrelated Core tests. Unknown Android/build paths remain conservative and select the complete relevant validation.
-- A focused Core test job has a 15-minute timeout. The complete Core suite has a 35-minute timeout and runs weekly on Monday at 02:17 UTC, as well as through manual full validation. The schedule runs the full Core suite, app build, simulator compile/tests, Kotlin lint and workflow lint.
+- A focused Core test job has a 15-minute timeout. The complete Core suite has a 35-minute timeout and runs through manual full validation or conservative path selection when required. Manual full validation runs the full Core suite, app build, simulator compile/tests, Kotlin lint and workflow lint. No scheduled full validation is configured.
 - Other upper bounds: Android app debug build 20 minutes, simulator validation 15 minutes, Kotlin lint 10 minutes, path detection 5 minutes. These are failure/stall limits, not expected durations.
 - Gradle build cache is explicitly enabled on Core, app and simulator tasks. GitHub's Gradle setup action already restores/saves its dependency and task caches.
 - The targeted SLCAN session test exposed a test-vector expectation typo: payload bytes `0A BB` encode as `t12320ABB`, not `t1232AABB`. Corrected the expected value; production codec behavior was correct.

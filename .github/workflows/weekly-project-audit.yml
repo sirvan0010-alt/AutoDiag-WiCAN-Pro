@@ -1,8 +1,6 @@
-name: Weekly project health audit
+name: On-demand project health audit
 
 on:
-  schedule:
-    - cron: '17 4 * * 1'
   workflow_dispatch:
   pull_request:
     paths:
@@ -21,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: weekly-project-audit
+  group: project-health-audit
   cancel-in-progress: true
 
 jobs:
@@ -36,17 +34,17 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - name: Run weekly project audit
+      - name: Run read-only project audit
         env:
           AUDIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python tools/weekly_project_audit.py --output weekly-project-audit.md
-      - name: Test weekly project audit
+      - name: Test project audit
         run: python -m unittest tools.tests.test_weekly_project_audit -v
       - name: Upload audit report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: weekly-project-audit-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
+          name: project-health-audit-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
           path: weekly-project-audit.md
           if-no-files-found: warn
           retention-days: 30

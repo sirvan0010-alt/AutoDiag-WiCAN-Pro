@@ -7,9 +7,6 @@ on:
   pull_request:
     branches:
       - main
-  schedule:
-    # Weekly complete validation; regular PR updates remain change-scoped.
-    - cron: '17 2 * * 1'
   workflow_dispatch:
     inputs:
       full_validation:
@@ -78,18 +75,14 @@ jobs:
           kotlin_lint=false
           reason="No Android build inputs changed; documentation/non-Android-only change."
 
-          if [[ "$EVENT_NAME" == "schedule" ]] || [[ "$EVENT_NAME" == "workflow_dispatch" && "$FULL_VALIDATION" == "true" ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$FULL_VALIDATION" == "true" ]]; then
             core_tests=true
             core_test_all=true
             app_build=true
             simulator_check=true
             workflow_check=true
             kotlin_lint=true
-            if [[ "$EVENT_NAME" == "schedule" ]]; then
-              reason="Scheduled weekly full validation."
-            else
-              reason="Manual full validation requested."
-            fi
+            reason="Manual full validation requested."
           else
             if [[ "$EVENT_NAME" == "pull_request" ]]; then
               head="$PR_HEAD_SHA"
@@ -321,7 +314,7 @@ jobs:
     needs: detect
     if: needs.detect.outputs.core_tests == 'true'
     runs-on: ubuntu-latest
-    # Targeted changes get 15 minutes; the weekly/manual complete suite gets 35.
+    # Targeted changes get 15 minutes; a manually requested complete suite gets 35.
     timeout-minutes: ${{ needs.detect.outputs.core_test_all == 'true' && 35 || 15 }}
     defaults:
       run:
