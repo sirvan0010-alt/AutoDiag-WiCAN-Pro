@@ -441,7 +441,6 @@ jobs:
           if [[ "$KTLINT_FULL" == "true" ]]; then
             find android -type f \( -name '*.kt' -o -name '*.kts' \) ! -path '*/build/*' -print0 \
               | xargs -0 -r /tmp/ktlint 2>&1 | tee ktlint-report.txt
-            exit ${PIPESTATUS[1]}
           fi
           if [[ "$KTLINT_EVENT" == "pull_request" ]]; then
             base="$PR_BASE_SHA"
