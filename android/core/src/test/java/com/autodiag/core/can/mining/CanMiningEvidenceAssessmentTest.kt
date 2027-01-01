@@ -65,7 +65,7 @@ class CanMiningEvidenceAssessmentTest {
 
     @Test
     fun candidate_outside_action_interval_reduces_timing_alignment() {
-        val late = action("a3").copy(candidateTimestampsNanos = listOf(1_700L))
+        val late = action("a3").copy(candidateTimestampsNanos = listOf(1_700L, 1_800L))
         val result = CanMiningEvidenceAssessment.assess(
             listOf(action("a1"), action("a2"), late, control("n1")),
         )

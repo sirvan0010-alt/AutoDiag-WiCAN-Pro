@@ -124,7 +124,7 @@ object CanMiningEvidenceAssessment {
         val confidence = when {
             usableActions.size < config.minUsableActionTrials ||
                 usableControls.size < config.minUsableNegativeControls ||
-                repeatability == null || alignment == null || controlHitRate == null -> Confidence.UNKNOWN
+                repeatability == null || controlHitRate == null -> Confidence.UNKNOWN
             usableActions.size >= 3 &&
                 usableControls.size >= config.minHighConfidenceNegativeControls &&
                 repeatability >= config.highRepeatability &&
@@ -143,7 +143,7 @@ object CanMiningEvidenceAssessment {
             if (excluded > 0) add("$excluded trial(s) excluded because capture quality or sample count was insufficient")
             if (controlsWithCandidate > 0) add("candidate also appeared in negative control(s)")
             if (repeatability != null && repeatability < config.mediumRepeatability) add("candidate repeatability is below the medium threshold")
-            if (alignment != null && alignment < config.mediumAlignment) add("candidate timing alignment is below the medium threshold")
+            if (alignment < config.mediumAlignment) add("candidate timing alignment is below the medium threshold")
         }
         return Result(
             confidence = confidence,
