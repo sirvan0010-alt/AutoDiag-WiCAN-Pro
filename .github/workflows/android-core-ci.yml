@@ -289,6 +289,14 @@ jobs:
                     app_build=true
                     simulator_check=true
                     ;;
+                  android/core/src/main/java/com/autodiag/core/automation/*)
+                    # Automation runtime changes have a focused regression suite; do not
+                    # promote these files to the complete Core suite.
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.automation.AutomationRuleJsonTest com.autodiag.core.automation.AutomationSessionTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
                   android/core/src/main/*)
                     core_tests=true
                     core_test_all=true
