@@ -30,7 +30,7 @@ class CanMiningEvidenceAssessmentTest {
     @Test
     fun repeatable_action_with_clean_negative_controls_is_high_confidence() {
         val result = CanMiningEvidenceAssessment.assess(
-            listOf(action("a1"), action("a2"), action("a3"), control("n1"), control("n2")),
+            listOf(action("a1"), action("a2"), action("a3"), control("n1"), control("n2"), control("n3")),
         )
         assertEquals(CanMiningEvidenceAssessment.Confidence.HIGH, result.confidence)
         assertEquals(1.0, result.repeatability!!, 0.0)

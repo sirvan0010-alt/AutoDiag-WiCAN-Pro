@@ -28,14 +28,15 @@ object CanMiningCandidateScorer {
         val classWeight: Double = 0.45,
         val classEventValue: Double = 1.0,
         val classMixedValue: Double = 0.45,
-        val classPeriodicValue: Double = 0.1,\n        val classUnknownValue: Double = 0.0,
+        val classPeriodicValue: Double = 0.1,
+        val classUnknownValue: Double = 0.0,
         val eventOnlyBonus: Double = 0.25,
         val noveltyBonus: Double = 0.10,
         val payloadDeltaWeight: Double = 0.20,
         val noiseThreshold: Double = 0.15,
     ) {
         init {
-            require(listOf(classWeight, classEventValue, classMixedValue, classPeriodicValue,
+            require(listOf(classWeight, classEventValue, classMixedValue, classPeriodicValue, classUnknownValue,
                 eventOnlyBonus, noveltyBonus, payloadDeltaWeight, noiseThreshold).all { it.isFinite() })
             require(classWeight >= 0.0 && eventOnlyBonus >= 0.0 &&
                 noveltyBonus >= 0.0 && payloadDeltaWeight >= 0.0)

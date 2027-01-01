@@ -52,6 +52,7 @@ object CanMiningEvidenceAssessment {
         val minSampleFramesPerTrial: Int = 20,
         val minUsableActionTrials: Int = 2,
         val minUsableNegativeControls: Int = 1,
+        val minHighConfidenceNegativeControls: Int = 3,
         val mediumRepeatability: Double = 0.6,
         val highRepeatability: Double = 0.8,
         val mediumAlignment: Double = 0.6,
@@ -64,6 +65,7 @@ object CanMiningEvidenceAssessment {
             require(minSampleFramesPerTrial >= 1)
             require(minUsableActionTrials >= 1)
             require(minUsableNegativeControls >= 1)
+            require(minHighConfidenceNegativeControls >= minUsableNegativeControls)
             val ratios = listOf(
                 mediumRepeatability, highRepeatability, mediumAlignment, highAlignment,
                 maxMediumControlHitRate, minimumMediumQualityRate, minimumHighQualityRate,
@@ -121,6 +123,7 @@ object CanMiningEvidenceAssessment {
                 usableControls.size < config.minUsableNegativeControls ||
                 repeatability == null || alignment == null || controlHitRate == null -> Confidence.UNKNOWN
             usableActions.size >= 3 &&
+                usableControls.size >= config.minHighConfidenceNegativeControls &&
                 repeatability >= config.highRepeatability &&
                 alignment >= config.highAlignment &&
                 controlHitRate == 0.0 &&
