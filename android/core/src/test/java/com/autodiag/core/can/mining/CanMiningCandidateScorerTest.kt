@@ -27,6 +27,16 @@ class CanMiningCandidateScorerTest {
         novelVariants: Int,
     ) = CanMiningCandidateScorer.DiffCandidate(key, eventOnly, changed, novelVariants, 1, 2, listOf("test://fixture"))
 
+    @Test fun unknownTrafficClassDoesNotReceiveMixedClassScore() {
+        val unknownKey = CanFrameView.Key(0x321, false, false, 1)
+        val scored = CanMiningCandidateScorer.score(
+            listOf(candidate(unknownKey, false, emptySet(), 0)),
+            listOf(CanFrameView(0, unknownKey.canId, false, false, 1, byteArrayOf(0x01))),
+        ).single()
+        assertTrue(scored.explanations.contains("frameClass=UNKNOWN"))
+        assertEquals(0.0, scored.score, 0.0)
+    }
+
     @Test fun eventDrivenStateChangeOutranksPeriodicCounterNoise() {
         val scored = CanMiningCandidateScorer.score(listOf(
             candidate(periodicKey, false, setOf(0), 0),

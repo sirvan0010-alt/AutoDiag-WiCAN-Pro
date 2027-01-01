@@ -5,7 +5,7 @@ package com.autodiag.core.can.mining
  * Results are descriptive evidence, not proof of a command or signal meaning.
  */
 object CanMiningFrameClassifier {
-    enum class FrameClass { PERIODIC, EVENT, MIXED }
+    enum class FrameClass { PERIODIC, EVENT, MIXED, UNKNOWN }
 
     data class IdStats(
         val key: CanFrameView.Key,
@@ -50,7 +50,7 @@ object CanMiningFrameClassifier {
         }.filter { it >= 0.0 }
 
         if (intervals.isEmpty()) {
-            return IdStats(sorted.first().key, sorted.size, Double.NaN, Double.NaN, 0, 0.0, FrameClass.EVENT)
+            return IdStats(sorted.first().key, sorted.size, Double.NaN, Double.NaN, 0, 0.0, FrameClass.UNKNOWN)
         }
 
         val median = intervals.median()
@@ -67,7 +67,7 @@ object CanMiningFrameClassifier {
             Double.POSITIVE_INFINITY
         }
 
-        val classification = when {
+        val classification = when {\n            median <= 0.0 -> FrameClass.UNKNOWN
             // One isolated gap is treated as capture loss; recurring gaps are evidence of mixed timing.
             longGapCount >= 2 && longGapFraction >= 0.1 -> FrameClass.MIXED
             sorted.size >= config.minPeriodicFrames &&

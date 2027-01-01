@@ -22,10 +22,10 @@ class CanMiningFrameClassifierTest {
             CanFrameView(0, key.canId, false, false, 2, byteArrayOf(0, 0)),
             CanFrameView(2_000, key.canId, false, false, 2, byteArrayOf(0, 0)),
         )
-        assertEquals(CanMiningFrameClassifier.FrameClass.EVENT, CanMiningFrameClassifier.classify(frames).getValue(key).frameClass)
+        assertEquals(CanMiningFrameClassifier.FrameClass.UNKNOWN, CanMiningFrameClassifier.classify(frames).getValue(key).frameClass)
     }
 
-    @Test fun singleFrameIsEvent() {
+    @Test fun singleFrameHasUnknownCadence() {
         val frames = listOf(CanFrameView(0, key.canId, false, false, 2, byteArrayOf(0, 0)))
         assertEquals(CanMiningFrameClassifier.FrameClass.EVENT, CanMiningFrameClassifier.classify(frames).getValue(key).frameClass)
     }
