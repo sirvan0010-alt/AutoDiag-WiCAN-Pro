@@ -1,7 +1,7 @@
 package com.autodiag.core.can.mining
 
 /**
- * Classifies CAN layouts in one capture window as PERIODIC, EVENT or MIXED.
+ * Classifies CAN layouts in one capture window as PERIODIC, EVENT, MIXED or UNKNOWN.
  * Results are descriptive evidence, not proof of a command or signal meaning.
  */
 object CanMiningFrameClassifier {
