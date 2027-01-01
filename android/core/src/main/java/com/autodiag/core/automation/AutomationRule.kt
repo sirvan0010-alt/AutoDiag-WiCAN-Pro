@@ -32,7 +32,9 @@ data class AutomationRule(
     val triggerThreshold: Double,
     val conditions: List<Condition> = emptyList(),
     val action: AutomationAction,
-    val enabled: Boolean = false
+    val enabled: Boolean = false,
+    /** Required continuous satisfaction before an edge can fire. */
+    val debounceMs: Long = 0L
 )
 
 data class AutomationEvaluation(
