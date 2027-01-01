@@ -1989,3 +1989,13 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
 - The targeted SLCAN session test exposed a test-vector expectation typo: payload bytes `0A BB` encode as `t12320ABB`, not `t1232AABB`. Corrected the expected value; production codec behavior was correct.
 - Never count skipped checks as passed. The aggregate gate remains responsible for confirming every selected job succeeded.
 - Verification: pending on the resulting exact PR head; the previous targeted run selected the intended single class, executed 6 tests in under two minutes, and exposed the expected-value typo above.
+
+
+## CI follow-up — 2027-01-01 (CL-003 regression fixture corrections)
+
+- Exact tested SHA: `1e7dd5a42b7957216e4be7976efdc40ed1a63484`. CI selected the intended CAN Learning/Core regression tests; 48 tests ran and 4 assertions/fixtures failed. App debug build, Simulator compile, Kotlin lint, Actionlint/zizmor, Czech docs, diagnostic database, project audit and CodeQL passed.
+- Failure review used the uploaded JUnit XML/HTML report:
+  1. The differential analyzer intentionally reports both event-only and baseline-only identifiers. Tests incorrectly assumed only event-only candidates would exist, despite a separate baseline-only test requiring them. Assertions now select the relevant candidate and explicitly verify both directions.
+  2. A sparse-window test incorrectly expected an empty candidate list even though its sole baseline observation correctly yields a baseline-only candidate. The test now checks the candidate and the sparse/no-event quality warnings.
+  3. A standard CAN test fixture used identifier `0x999`, outside the 11-bit standard CAN range. Replaced with valid standard identifier `0x699`; production validation remains strict.
+- These are test expectation/fixture corrections; no production CAN validation or analysis safeguards were relaxed. Exact-SHA CI verification remains pending.

@@ -18,9 +18,13 @@ class CanMiningDiffTest {
         val report = CanMiningDiff.analyze(session, CanMiningWindow(0, 50), CanMiningWindow(100, 150))
         assertEquals(2, report.baselineFrameCount)
         assertEquals(1, report.eventFrameCount)
-        assertEquals(1, report.candidates.size)
-        assertEquals(0x200L, report.candidates.single().canId)
-        assertTrue(report.candidates.single().reasons.any { it.contains("only in event") })
+        assertEquals(2, report.candidates.size)
+        val eventOnly = report.candidates.single { it.eventFrameCount > 0 }
+        val baselineOnly = report.candidates.single { it.baselineFrameCount > 0 && it.eventFrameCount == 0 }
+        assertEquals(0x200L, eventOnly.canId)
+        assertTrue(eventOnly.reasons.any { it.contains("only in event") })
+        assertEquals(0x100L, baselineOnly.canId)
+        assertTrue(baselineOnly.reasons.any { it.contains("absent from event") })
     }
 
     @Test
@@ -40,12 +44,12 @@ class CanMiningDiffTest {
     fun ignores_identical_payload_sets_and_excludes_frames_outside_windows() {
         val session = CanCaptureSession(
             startedAtNanos = 0L,
-            records = listOf(record(10, 0x123, 0x00), record(110, 0x123, 0x00), record(500, 0x999, 0xFF)),
+            records = listOf(record(10, 0x123, 0x00), record(110, 0x123, 0x00), record(500, 0x699, 0xFF)),
         )
         val report = CanMiningDiff.analyze(session, CanMiningWindow(0, 50), CanMiningWindow(100, 150))
         assertTrue(report.candidates.isEmpty())
         assertEquals(1, report.eventFrameCount)
-        assertFalse(report.candidates.any { it.canId == 0x999L })
+        assertFalse(report.candidates.any { it.canId == 0x699L })
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -94,7 +98,8 @@ class CanMiningDiffTest {
         val eventWindow = CanMiningWindow(100, 150)
         val report = CanMiningDiff.analyze(session, baselineWindow, eventWindow)
 
-        val candidate = CanMiningScorerAdapter.toDiffCandidates(report, listOf("artifact:sha256:abc")).single()
+        val candidate = CanMiningScorerAdapter.toDiffCandidates(report, listOf("artifact:sha256:abc"))
+            .single { it.eventOnly }
         assertEquals(0x200L, candidate.key.canId)
         assertTrue(candidate.eventOnly)
         assertEquals(setOf(0), candidate.changedBytePositions)
@@ -164,7 +169,11 @@ class CanMiningDiffTest {
             records = listOf(record(10, 0x123, 0x00)),
         )
         val report = CanMiningDiff.analyze(session, CanMiningWindow(0, 20), CanMiningWindow(100, 200))
-        assertTrue(report.candidates.isEmpty())
+        val baselineOnly = report.candidates.single()
+        assertEquals(0x123L, baselineOnly.canId)
+        assertEquals(1, baselineOnly.baselineFrameCount)
+        assertEquals(0, baselineOnly.eventFrameCount)
+        assertTrue(baselineOnly.changedBytePositions.isEmpty())
         assertTrue(report.qualityWarnings.any { it.contains("sparse") })
         assertTrue(report.qualityWarnings.any { it.contains("event window contains no frames") })
     }
