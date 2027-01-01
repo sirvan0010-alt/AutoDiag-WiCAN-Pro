@@ -40,9 +40,9 @@ class TcpSlcanTxCommandChannelTest {
             assertTrue(channel.isConnected)
 
             assertTrue(channel.writeCommandAndAwaitAck("O\r", 500L).isSuccess)
-            assertTrue(channel.writeCommandAndAwaitAck("t12320AABB\r", 500L).isSuccess)
+            assertTrue(channel.writeCommandAndAwaitAck("t1232AABB\r", 500L).isSuccess)
             assertEquals("O\r", received.poll(2, TimeUnit.SECONDS))
-            assertEquals("t12320AABB\r", received.poll(2, TimeUnit.SECONDS))
+            assertEquals("t1232AABB\r", received.poll(2, TimeUnit.SECONDS))
         } finally {
             channel.disconnect()
             runCatching { server.close() }
