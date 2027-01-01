@@ -91,28 +91,30 @@ jobs:
                 # Prefer the event's previous SHA; fall back to the current head's first parent.
                 previous_head="$PR_BEFORE_SHA"
                 if [[ -n "$previous_head" && "$previous_head" != "null" ]] && git cat-file -e "${previous_head}^{commit}" 2>/dev/null; then
-                  previous_success=""
+                  last_success=""
                   if [[ -n "$GH_TOKEN" && "$PR_NUMBER" != "0" ]]; then
                     runs_json="$(curl -fsSL --max-time 15 \
                       -H "Authorization: Bearer $GH_TOKEN" \
                       -H "Accept: application/vnd.github+json" \
                       "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/android-core-ci.yml/runs?event=pull_request&per_page=100" || true)"
                     if [[ -n "$runs_json" ]]; then
-                      previous_success="$(jq -r --arg sha "$previous_head" --argjson pr "$PR_NUMBER" '
+                      last_success="$(jq -r --argjson pr "$PR_NUMBER" '
                         [.workflow_runs[]?
-                         | select(.head_sha == $sha and .conclusion == "success")
-                         | select(any(.pull_requests[]?; .number == $pr))][0].head_sha // empty
+                         | select(.conclusion == "success")
+                         | select(any(.pull_requests[]?; .number == $pr))]
+                        | sort_by(.created_at)
+                        | last
+                        | .head_sha // empty
                       ' <<< "$runs_json")"
                     fi
                   fi
 
-                  if [[ "$previous_success" == "$previous_head" ]]; then
-                    base="$previous_head"
-                    echo "Previous PR head passed Android CI; checking only the new update."
+                  if [[ -n "$last_success" ]] && git merge-base --is-ancestor "$last_success" "$head"; then
+                    base="$last_success"
+                    echo "Using last successful PR CI head; checking all changes since that verified revision."
                   else
-                    # Include the previous update window when its CI was absent, failed or cancelled.
                     base="$PR_BASE_SHA"
-                    echo "Previous PR head has no successful Android CI; including its unverified changes."
+                    echo "No successful ancestor PR CI head found; validating the complete PR."
                   fi
                 else
                   base="$(git rev-parse "${head}^" 2>/dev/null || true)"
