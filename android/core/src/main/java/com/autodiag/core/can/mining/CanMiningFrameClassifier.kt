@@ -67,7 +67,8 @@ object CanMiningFrameClassifier {
             Double.POSITIVE_INFINITY
         }
 
-        val classification = when {\n            median <= 0.0 -> FrameClass.UNKNOWN
+        val classification = when {
+            median <= 0.0 -> FrameClass.UNKNOWN
             // One isolated gap is treated as capture loss; recurring gaps are evidence of mixed timing.
             longGapCount >= 2 && longGapFraction >= 0.1 -> FrameClass.MIXED
             sorted.size >= config.minPeriodicFrames &&
