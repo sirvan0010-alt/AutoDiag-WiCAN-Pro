@@ -10,6 +10,7 @@
     "triggerOperator": {"enum": ["LT", "LTE", "GT", "GTE", "EQ", "NEQ"]},
     "triggerThreshold": {"type": "number"},
     "enabled": {"type": "boolean"},
+    "debounceMs": {"type": "integer", "minimum": 0, "default": 0},
     "conditions": {
       "type": "array",
       "items": {
