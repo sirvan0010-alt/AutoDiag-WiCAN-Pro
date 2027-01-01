@@ -42,19 +42,19 @@ transitions; they do **not** prove TCP transport behavior or physical CAN transm
 
 ## Explicit non-goals / remaining gates
 
-- This class is not wired to the Android UI, automation runtime or a production WiCAN provider.
+- `SlcanTxSession` and `TcpSlcanTxCommandChannel` are not wired to the Android UI, automation runtime or a production vehicle provider.
 - No raw CAN replay, mined-candidate execution, or unverified vehicle command is enabled.
 - No Tesla-specific command definition is included.
 - A future provider must resolve opaque verified semantic commands through a reviewed
   vehicle/build-scoped registry and enforce opt-in, action confirmation, preconditions,
   authorization expiry, bounded rate/burst, read-back and audit.
-- Before a vehicle test: implement and test the TCP SLCAN channel against an isolated bench,
-  identify exact WiCAN PRO firmware/configuration, and verify RX/TX on bench.
-- Physical vehicle validation remains a separate supervised gate. A real-vehicle write must
-  never be the first test.
+- Implemented: `TcpSlcanTxCommandChannel` provides a dedicated TCP socket for `SlcanTxSession`, accepts only `O`, `C` and validated non-remote classic-CAN data-frame commands, and requires the inspected firmware's single-CR acknowledgement. It closes the channel after timeout, malformed acknowledgement, EOF or I/O uncertainty and never retries. It does not share the ELM327/RX reader socket and is not wired to automation or a live-vehicle provider.
+- Local TCP loopback tests verify command framing, ACK handling, invalid/remote-frame rejection, timeout and no-retry behavior. They are software tests, not evidence from a physical WiCAN PRO.
+- Before a vehicle test: identify the exact WiCAN PRO hardware revision, firmware/configuration, SLCAN endpoint, bus/channel and bitrate; then verify RX/TX on an isolated physical bench.
+- Physical vehicle validation remains a separate supervised gate. A real-vehicle write must never be the first test.
 
 ## Verification levels
 
-1. Unit tests: implemented for this protocol state machine.
-2. TCP/bench integration: not yet implemented or verified.
-3. Physical WiCAN PRO and vehicle: not yet tested.
+1. Unit tests: `SlcanTxSession` and `TcpSlcanTxCommandChannel` verified against a local TCP loopback server.
+2. Physical WiCAN PRO bench integration: not yet tested; exact hardware/firmware and endpoint configuration still need confirmation.
+3. Physical vehicle validation: not yet tested.
