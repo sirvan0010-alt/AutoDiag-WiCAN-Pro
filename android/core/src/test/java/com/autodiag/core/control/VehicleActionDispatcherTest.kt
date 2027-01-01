@@ -125,6 +125,18 @@ class VehicleActionDispatcherTest {
     }
 
     @Test
+    fun mismatchedProviderReceiptIsNotReportedAsSuccess() = runBlocking {
+        val provider = FakeProvider(
+            outcome = Result.success(
+                VehicleActionReceipt("different.action", "unexpected-provider", 10_000L, "")
+            )
+        )
+        val dispatcher = dispatcher(provider)
+        assertTrue(dispatcher.execute(request()).isFailure)
+        assertEquals(1, provider.calls)
+    }
+
+    @Test
     fun unavailableProviderFailsClosed() = runBlocking {
         val dispatcher = VehicleActionDispatcher(
             definitions = listOf(definition()),
