@@ -17,7 +17,8 @@ class AutomationRuleJsonTest {
                 Condition("vehicle_state.sentry_mode", ComparisonOperator.EQ, 1.0)
             ),
             action = AutomationAction("lowBattery", AutomationPolicy.NOTIFY_ALERT),
-            enabled = true
+            enabled = true,
+            debounceMs = 2_500L
         )
 
         assertEquals(rule, AutomationRuleJson.decode(AutomationRuleJson.encode(rule)))
@@ -39,5 +40,18 @@ class AutomationRuleJsonTest {
         """.trimIndent()
 
         assertFailsWith<IllegalArgumentException> { AutomationRuleJson.decode(json) }
+    }
+
+    @Test
+    fun negativeDebounceIsRejected() {
+        val rule = AutomationRule(
+            id = "invalid.debounce",
+            triggerSignalId = "battery.usable_soc",
+            triggerOperator = ComparisonOperator.LTE,
+            triggerThreshold = 20.0,
+            action = AutomationAction("notify", AutomationPolicy.NOTIFY_ALERT),
+            debounceMs = -1L
+        )
+        assertFailsWith<IllegalArgumentException> { AutomationRuleValidator.requireValid(rule) }
     }
 }
