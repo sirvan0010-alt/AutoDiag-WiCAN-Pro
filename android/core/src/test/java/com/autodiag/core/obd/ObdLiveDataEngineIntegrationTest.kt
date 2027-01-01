@@ -2,6 +2,7 @@ package com.autodiag.core.obd
 
 import com.autodiag.core.transport.ConnectionState
 import com.autodiag.core.transport.TransportConfig
+import com.autodiag.core.transport.TransportConnectionSession
 import com.autodiag.core.transport.TransportMetrics
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
@@ -30,7 +31,7 @@ class ObdLiveDataEngineIntegrationTest {
 
         assertEquals(0x0C, sample.pid)
         assertEquals(1726.0, sample.value)
-        assertEquals("ot/min", sample.unit)
+        assertEquals("rpm", sample.unit)
         assertEquals(ObdLiveDataEngine.State.LIVE, sample.state)
         assertEquals("41 0C 1A F8", sample.rawHex)
         assertNull(sample.error)
@@ -109,13 +110,15 @@ class ObdLiveDataEngineIntegrationTest {
 
         override val name: String = "fake-elm"
         override val state: ConnectionState = ConnectionState.CONNECTED
+        override val connectionSession: StateFlow<TransportConnectionSession> =
+            MutableStateFlow(TransportConnectionSession(ConnectionState.CONNECTED, 1L))
         override val metrics: StateFlow<TransportMetrics> = _metrics
 
         override suspend fun connect(config: TransportConfig): Result<Unit> = Result.success(Unit)
         override suspend fun disconnect() = Unit
 
-        override suspend fun send(data: ByteArray): Result<Unit> {
-            val command = data.toString(Charsets.US_ASCII).trim().lowercase()
+        override suspend fun sendDiagnosticRequest(request: com.autodiag.core.transport.ReadOnlyDiagnosticRequest): Result<Unit> {
+            val command = request.command.lowercase()
             val response = responses[command] ?: "NO DATA"
             val bytes = (response + "\r>").toByteArray(Charsets.US_ASCII)
             if (splitResponses && bytes.size > 2) {

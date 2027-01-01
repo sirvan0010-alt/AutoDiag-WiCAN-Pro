@@ -2,34 +2,785 @@ name: Android core CI
 
 on:
   push:
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-core-ci.yml'
+    branches:
+      - main
   pull_request:
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-core-ci.yml'
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      full_validation:
+        description: 'Run the complete Android validation, regardless of changed paths'
+        required: false
+        type: boolean
+        default: true
 
+# Read-only source and Actions metadata access for path detection and prior-run checks.
 permissions:
-  contents: read
+  actions: read # Required to inspect prior workflow runs for incremental CI decisions.
+  contents: read # Required to checkout and inspect repository source.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
-  core-tests:
+  detect:
+    name: Detect affected Android areas
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      core_tests: ${{ steps.paths.outputs.core_tests }}
+      core_test_all: ${{ steps.paths.outputs.core_test_all }}
+      core_test_classes: ${{ steps.paths.outputs.core_test_classes }}
+      app_build: ${{ steps.paths.outputs.app_build }}
+      simulator_check: ${{ steps.paths.outputs.simulator_check }}
+      simulator_tests: ${{ steps.paths.outputs.simulator_tests }}
+      workflow_check: ${{ steps.paths.outputs.workflow_check }}
+      docs_check: ${{ steps.paths.outputs.docs_check }}
+      kotlin_lint: ${{ steps.paths.outputs.kotlin_lint }}
+      reason: ${{ steps.paths.outputs.reason }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Classify changed files
+        id: paths
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_ACTION: ${{ github.event.action || '' }}
+          PR_BEFORE_SHA: ${{ github.event.before }}
+          PR_NUMBER: ${{ github.event.pull_request.number || 0 }}
+          GH_TOKEN: ${{ github.token }}
+          FULL_VALIDATION: ${{ inputs.full_validation }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          core_tests=false
+          core_test_all=false
+          core_test_classes=""
+          app_build=false
+          simulator_check=false
+          simulator_tests=false
+          workflow_check=false
+          docs_check=false
+          kotlin_lint=false
+          reason="No Android build inputs changed; documentation/non-Android-only change."
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$FULL_VALIDATION" == "true" ]]; then
+            core_tests=true
+            core_test_all=true
+            app_build=true
+            simulator_check=true
+            workflow_check=true
+            kotlin_lint=true
+            reason="Manual full validation requested."
+          else
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              head="$PR_HEAD_SHA"
+              if [[ "$PR_ACTION" == "synchronize" ]]; then
+                # A PR synchronize event represents an update to an existing branch.
+                # Prefer the event's previous SHA; fall back to the current head's first parent.
+                previous_head="$PR_BEFORE_SHA"
+                if [[ -n "$previous_head" && "$previous_head" != "null" ]] && git cat-file -e "${previous_head}^{commit}" 2>/dev/null; then
+                  last_success=""
+                  if [[ -n "$GH_TOKEN" && "$PR_NUMBER" != "0" ]]; then
+                    runs_json="$(curl -fsSL --max-time 15 \
+                      -H "Authorization: Bearer $GH_TOKEN" \
+                      -H "Accept: application/vnd.github+json" \
+                      "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/android-core-ci.yml/runs?event=pull_request&per_page=100" || true)"
+                    if [[ -n "$runs_json" ]]; then
+                      last_success="$(jq -r --argjson pr "$PR_NUMBER" '
+                        [.workflow_runs[]?
+                         | select(.conclusion == "success")
+                         | select(any(.pull_requests[]?; .number == $pr))]
+                        | sort_by(.created_at)
+                        | last
+                        | .head_sha // empty
+                      ' <<< "$runs_json")"
+                    fi
+                  fi
+
+                  if [[ -n "$last_success" ]] && git merge-base --is-ancestor "$last_success" "$head"; then
+                    base="$last_success"
+                    echo "Using last successful PR CI head; checking all changes since that verified revision."
+                  else
+                    base="$PR_BASE_SHA"
+                    echo "No successful ancestor PR CI head found; validating the complete PR."
+                  fi
+                else
+                  base="$(git rev-parse "${head}^" 2>/dev/null || true)"
+                fi
+              else
+                # Opening or reopening a PR gets a complete base-to-head validation.
+                base="$PR_BASE_SHA"
+              fi
+            else
+              base="$BEFORE_SHA"
+              head="$AFTER_SHA"
+            fi
+            echo "Comparing changed files: ${base}...${head}"
+
+            if [[ -n "$base" && -n "$head" ]] && ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+              echo "Previous comparison SHA is not present in checkout; falling back to the current head's first parent."
+              base="$(git rev-parse "${head}^" 2>/dev/null || true)"
+            fi
+
+            if [[ -z "$base" || "$base" == "null" || "$base" =~ ^0+$ || -z "$head" ]]; then
+              core_tests=true
+              core_test_all=true
+              app_build=true
+              simulator_check=true
+              workflow_check=true
+              kotlin_lint=true
+              reason="No usable comparison base; conservative full validation."
+            else
+              git diff --name-only "$base...$head" > changed-files.txt
+              echo "Changed files:"
+              cat changed-files.txt
+
+              while IFS= read -r file; do
+                [[ -z "$file" ]] && continue
+                if [[ "$file" == *.kt || "$file" == *.kts ]]; then
+                  kotlin_lint=true
+                fi
+
+                # Narrow path rules intentionally precede broad fallbacks below.
+                # shellcheck disable=SC2221,SC2222
+                case "$file" in
+                  android/core/src/test/resources/can-fixtures/*)
+                    # Fixture/resource changes are exercised by the golden fixture test,
+                    # not by the entire Core suite.
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanGoldenFixtureTest"
+                    ;;
+                  android/core/src/test/*)
+                    core_tests=true
+                    if [[ "$file" == *.kt && "$file" == android/core/src/test/java/* ]]; then
+                      package_name="$(sed -nE 's/^[[:space:]]*package[[:space:]]+([^[:space:]]+).*$/\1/p' "$file" | head -n 1)"
+                      class_name="$(basename "$file" .kt)"
+                      if [[ -n "$package_name" ]]; then
+                        test_class="$package_name.$class_name"
+                        if [[ -n "$core_test_classes" ]]; then
+                          core_test_classes+=" "
+                        fi
+                        core_test_classes+="$test_class"
+                      else
+                        core_test_all=true
+                      fi
+                    else
+                      core_test_all=true
+                    fi
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/transport/WiCanTransport.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.SlcanCanFrameStreamTest com.autodiag.core.can.SlcanCaptureControllerTest com.autodiag.core.obd.Elm327SessionSafetyTest com.autodiag.core.transport.TcpWiCanTransportTest com.autodiag.core.transport.ReplayTransportTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/transport/TcpWiCanTransport.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.SlcanCanFrameStreamTest com.autodiag.core.transport.TcpWiCanTransportTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/SlcanCanFrameStream.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.SlcanCanFrameStreamTest com.autodiag.core.can.SlcanCaptureControllerTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/transport/ReplayTransport.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.transport.ReplayTransportTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/CanCapture.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanCaptureTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/mining/CanMiningExperiment.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.mining.CanMiningExperimentTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/SlcanCaptureController.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.SlcanCaptureControllerTest com.autodiag.core.can.mining.CanMiningExperimentTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/CanCaptureJson.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanCaptureJsonTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/CanEventLibrary.kt|android/core/src/test/java/com/autodiag/core/can/CanEventLibraryTest.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanEventLibraryTest com.autodiag.core.can.CanCaptureJsonTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/transport/SimulatorWiCanTransport.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.SimulatorPathTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/capability/VinAudit.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.VinAuditTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/capability/CapabilityDiscovery.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.SimulatorPathTest com.autodiag.core.VinAuditTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/control/SlcanTxSession.kt|android/core/src/main/java/com/autodiag/core/control/TcpSlcanTxCommandChannel.kt)
+                    # Dedicated focused tests for the SLCAN protocol state machine and
+                    # its isolated TCP bench command channel.
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.control.SlcanTxSessionTest com.autodiag.core.control.TcpSlcanTxCommandChannelTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/CanMiningDiff.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.CanMiningDiffTest com.autodiag.core.can.mining.CanMiningFrameClassifierTest com.autodiag.core.can.mining.CanMiningCounterFilterTest com.autodiag.core.can.mining.CanMiningCandidateScorerTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/mining/CanCaptureMiningAdapter.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.mining.CanCaptureMiningAdapterTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/mining/CanFrameView.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.mining.CanCaptureMiningAdapterTest com.autodiag.core.can.mining.CanMiningFrameClassifierTest com.autodiag.core.can.mining.CanMiningCounterFilterTest com.autodiag.core.can.mining.CanMiningCandidateScorerTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/mining/CanMiningCounterFilter.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.mining.CanMiningCounterFilterTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/can/mining/CanMiningFrameClassifier.kt|android/core/src/main/java/com/autodiag/core/can/mining/CanMiningEvidenceAssessment.kt|android/core/src/main/java/com/autodiag/core/can/mining/CanMiningCandidateScorer.kt|android/core/src/test/java/com/autodiag/core/can/mining/CanMiningFrameClassifierTest.kt|android/core/src/test/java/com/autodiag/core/can/mining/CanMiningEvidenceAssessmentTest.kt|android/core/src/test/java/com/autodiag/core/can/mining/CanMiningCandidateScorerTest.kt)
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.can.mining.CanMiningFrameClassifierTest com.autodiag.core.can.mining.CanMiningEvidenceAssessmentTest com.autodiag.core.can.mining.CanMiningCandidateScorerTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/control/VehicleActionDispatcher.kt|android/core/src/test/java/com/autodiag/core/control/VehicleActionDispatcherTest.kt)
+                    # Semantic action dispatch authorization and uncertainty handling.
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.control.VehicleActionDispatcherTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/proximity/*)
+                    # BLE proximity policy has a focused permission/state-machine regression suite.
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.proximity.BleProximityMonitorTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/java/com/autodiag/core/automation/*)
+                    # Automation runtime changes have a focused regression suite; do not
+                    # promote these files to the complete Core suite.
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.automation.AutomationRuleJsonTest com.autodiag.core.automation.AutomationSessionTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/core/src/main/*)
+                    core_tests=true
+                    core_test_all=true
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  android/simulator/src/test/*)
+                    simulator_check=true
+                    simulator_tests=true
+                    ;;
+                  android/simulator/src/main/*)
+                    simulator_check=true
+                    ;;
+                  android/app/*)
+                    app_build=true
+                    docs_check=true
+                    ;;
+                  android/settings.gradle.kts|android/build.gradle.kts|android/gradle.properties|android/gradle/*|android/gradlew|android/gradlew.bat|gradle/*|buildSrc/*|build-logic/*)
+                    core_tests=true
+                    core_test_all=true
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                  .github/workflows/*)
+                    workflow_check=true
+                    if [[ "$file" == ".github/workflows/android-core-ci.yml" ]]; then
+                      kotlin_lint=true
+                    fi
+                    ;;
+                  README.md|help_content_schema.md|docs/*|.github/scripts/validate_help_docs.py)
+                    docs_check=true
+                    ;;
+                  android/*)
+                    # Unknown Android paths are treated conservatively.
+                    core_tests=true
+                    core_test_all=true
+                    app_build=true
+                    simulator_check=true
+                    ;;
+                esac
+              done < changed-files.txt
+
+              if [[ "$core_tests" == "true" || "$app_build" == "true" || "$simulator_check" == "true" || "$workflow_check" == "true" || "$docs_check" == "true" ]]; then
+                reason="Selected checks from changed Android/build/workflow paths."
+              fi
+            fi
+          fi
+
+          core_test_classes="$(printf '%s\n' "$core_test_classes" | tr ' ' '\n' | sed '/^$/d' | sort -u | xargs)"
+          {
+            echo "core_tests=$core_tests"
+            echo "core_test_all=$core_test_all"
+            echo "core_test_classes=$core_test_classes"
+            echo "app_build=$app_build"
+            echo "simulator_check=$simulator_check"
+            echo "simulator_tests=$simulator_tests"
+            echo "workflow_check=$workflow_check"
+            echo "docs_check=$docs_check"
+            echo "kotlin_lint=$kotlin_lint"
+            echo "reason=$reason"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Android CI selection"
+            echo "- Core unit tests: $core_tests"
+            if [[ "$core_test_all" == "true" ]]; then
+              echo "- Core test scope: complete suite"
+            elif [[ -n "$core_test_classes" ]]; then
+              echo "- Core test scope: $core_test_classes"
+            else
+              echo "- Core test scope: not selected"
+            fi
+            echo "- App debug build: $app_build"
+            echo "- Simulator compile/tests: $simulator_check"
+            echo "- Workflow lint: $workflow_check"
+            echo "- Kotlin lint: $kotlin_lint"
+            echo "- Reason: $reason"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  core-tests:
+    name: Core unit tests
+    needs: detect
+    if: needs.detect.outputs.core_tests == 'true'
+    runs-on: ubuntu-latest
+    # Targeted changes get 15 minutes; a manually requested complete suite gets 35.
+    timeout-minutes: ${{ needs.detect.outputs.core_test_all == 'true' && 35 || 15 }}
+    defaults:
+      run:
+        working-directory: android
+    env:
+      CORE_TEST_ALL: ${{ needs.detect.outputs.core_test_all }}
+      CORE_TEST_CLASSES: ${{ needs.detect.outputs.core_test_classes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          gradle-version: '8.9'
+      - name: Run selected Core unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--no-daemon --build-cache --console=plain)
+          if [[ "$CORE_TEST_ALL" != "true" && -n "$CORE_TEST_CLASSES" ]]; then
+            read -r -a classes <<< "$CORE_TEST_CLASSES"
+            for test_class in "${classes[@]}"; do
+              args+=(--tests "$test_class")
+            done
+          fi
+          gradle :core:testDebugUnitTest "${args[@]}"
+      - name: Upload Core test reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: core-unit-test-reports-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
+          path: |
+            android/core/build/reports/tests/testDebugUnitTest/
+            android/core/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  app-build:
+    name: Android app debug build
+    needs: detect
+    if: needs.detect.outputs.app_build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: android
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: '8.9'
-      - name: Run core unit tests and compile app
-        run: gradle :core:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Assemble Android app
+        run: gradle :app:assembleDebug --no-daemon --build-cache --console=plain
+      - name: Upload debug APK evidence
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: android-debug-apk-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+  simulator-check:
+    name: Simulator compile and tests
+    needs: detect
+    if: needs.detect.outputs.simulator_check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          gradle-version: '8.9'
+      - name: Compile simulator
+        run: gradle :simulator:compileDebugKotlin --no-daemon --build-cache --console=plain
+      - name: Run simulator unit tests when changed
+        if: needs.detect.outputs.simulator_tests == 'true'
+        run: gradle :simulator:testDebugUnitTest --no-daemon --build-cache --console=plain
+      - name: Upload simulator test reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: simulator-test-reports-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
+          path: |
+            android/simulator/build/reports/tests/testDebugUnitTest/
+            android/simulator/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  kotlin-lint:
+    name: Kotlin and Gradle Kotlin DSL lint
+    needs: detect
+    if: needs.detect.outputs.kotlin_lint == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned ktlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/ktlint/ktlint/releases/download/2.0.0/ktlint" -o /tmp/ktlint
+          echo "863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5  /tmp/ktlint" | sha256sum --check
+          chmod +x /tmp/ktlint
+          /tmp/ktlint --version
+      - name: Lint changed Kotlin sources and Gradle Kotlin DSL
+        env:
+          KTLINT_EVENT: ${{ github.event_name }}
+          KTLINT_FULL: ${{ inputs.full_validation }}
+          KTLINT_PR_ACTION: ${{ github.event.action || '' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BEFORE_SHA: ${{ github.event.before }}
+          PR_NUMBER: ${{ github.event.pull_request.number || 0 }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$KTLINT_FULL" == "true" ]]; then
+            find android -type f \( -name '*.kt' -o -name '*.kts' \) ! -path '*/build/*' -print0 \
+              | xargs -0 -r /tmp/ktlint 2>&1 | tee ktlint-report.txt
+            exit 0
+          fi
+          if [[ "$KTLINT_EVENT" == "pull_request" ]]; then
+            head="$PR_HEAD_SHA"
+            if [[ "$KTLINT_PR_ACTION" == "synchronize" ]]; then
+              last_success=""
+              if [[ -n "$GH_TOKEN" && "$PR_NUMBER" != "0" ]]; then
+                runs_json="$(curl -fsSL --max-time 15 \
+                  -H "Authorization: Bearer $GH_TOKEN" \
+                  -H "Accept: application/vnd.github+json" \
+                  "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/android-core-ci.yml/runs?event=pull_request&per_page=100" || true)"
+                if [[ -n "$runs_json" ]]; then
+                  last_success="$(jq -r --argjson pr "$PR_NUMBER" '
+                    [.workflow_runs[]?
+                     | select(.conclusion == "success")
+                     | select(any(.pull_requests[]?; .number == $pr))]
+                    | sort_by(.created_at)
+                    | last
+                    | .head_sha // empty
+                  ' <<< "$runs_json")"
+                fi
+              fi
+              if [[ -n "$last_success" ]] && git merge-base --is-ancestor "$last_success" "$head"; then
+                base="$last_success"
+                echo "Linting Kotlin changes since the last successful PR CI head."
+              else
+                base="$PR_BASE_SHA"
+                echo "No successful ancestor PR CI head found; linting the complete PR."
+              fi
+            else
+              base="$PR_BASE_SHA"
+            fi
+          else
+            base="$BEFORE_SHA"
+            head="$AFTER_SHA"
+          fi
+          if [[ -z "$base" || -z "$head" || "$base" =~ ^0+$ ]]; then
+            echo "No usable changed-file range; refusing to run a misleading repository-wide legacy lint baseline." >&2
+            exit 1
+          fi
+          mapfile -d '' -t changed < <(git diff --name-only -z "$base...$head")
+          files=()
+          for file in "${changed[@]}"; do
+            case "$file" in
+              *.kt|*.kts) files+=("$file") ;;
+            esac
+          done
+          if (("${#files[@]}" == 0)); then
+            echo "No changed Kotlin files; lint is not applicable."
+            exit 0
+          fi
+          printf 'Linting %s changed Kotlin files.\n' "${#files[@]}"
+          mkdir -p ktlint-formatted
+          /tmp/ktlint --format "${files[@]}" || true
+          for file in "${files[@]}"; do
+            mkdir -p "ktlint-formatted/$(dirname "$file")"
+            cp "$file" "ktlint-formatted/$file"
+          done
+          /tmp/ktlint "${files[@]}" 2>&1 | tee ktlint-report.txt
+      - name: Upload Kotlin lint report
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ktlint-report-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
+          path: |
+            ktlint-report.txt
+            ktlint-formatted/
+          if-no-files-found: ignore
+          retention-days: 7
+  workflow-check:
+    name: GitHub Actions workflow lint
+    needs: detect
+    if: needs.detect.outputs.workflow_check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Validate workflow files with actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="1.7.7"
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz" -o /tmp/actionlint.tar.gz
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          /tmp/actionlint -color | tee actionlint-report.txt
+      - name: Upload Actionlint report
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: actionlint-report-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
+          path: actionlint-report.txt
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Audit workflow security with zizmor
+        uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # audited action commit
+        with:
+          version: "1.34.0"
+          persona: auditor
+          online-audits: false
+          advanced-security: false
+          annotations: true
+
+  docs-validation:
+    name: Czech help and documentation validation
+    needs: detect
+    if: needs.detect.outputs.docs_check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Validate help coverage, links, examples and plan numbering
+        run: python3 .github/scripts/validate_help_docs.py
+
+  ci-result:
+    name: Android CI result
+    if: always()
+    needs:
+      - detect
+      - core-tests
+      - app-build
+      - simulator-check
+      - workflow-check
+      - docs-validation
+      - kotlin-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all selected checks to pass
+        env:
+          DETECT_RESULT: ${{ needs.detect.result }}
+          CORE_RESULT: ${{ needs.core-tests.result }}
+          APP_RESULT: ${{ needs.app-build.result }}
+          SIMULATOR_RESULT: ${{ needs.simulator-check.result }}
+          WORKFLOW_RESULT: ${{ needs.workflow-check.result }}
+          DOCS_RESULT: ${{ needs.docs-validation.result }}
+          KOTLIN_RESULT: ${{ needs.kotlin-lint.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DETECT_RESULT" == "success" ]] || {
+            echo "Path detection did not succeed: $DETECT_RESULT"
+            exit 1
+          }
+          for result in "$CORE_RESULT" "$APP_RESULT" "$SIMULATOR_RESULT" "$WORKFLOW_RESULT" "$DOCS_RESULT" "$KOTLIN_RESULT"; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "A selected validation job did not pass: $result"
+              exit 1
+            fi
+          done
+          echo "All selected Android, Kotlin and workflow validation jobs passed or were correctly skipped."
+      - name: Create exact-revision CI evidence manifest
+        if: always()
+        env:
+          DETECT_RESULT: ${{ needs.detect.result }}
+          CORE_RESULT: ${{ needs.core-tests.result }}
+          APP_RESULT: ${{ needs.app-build.result }}
+          SIMULATOR_RESULT: ${{ needs.simulator-check.result }}
+          WORKFLOW_RESULT: ${{ needs.workflow-check.result }}
+          DOCS_RESULT: ${{ needs.docs-validation.result }}
+          KOTLIN_RESULT: ${{ needs.kotlin-lint.result }}
+          CORE_TEST_ALL: ${{ needs.detect.outputs.core_test_all }}
+          CORE_TEST_CLASSES: ${{ needs.detect.outputs.core_test_classes }}
+          SELECTED_REASON: ${{ needs.detect.outputs.reason }}
+          EVIDENCE_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          keys = {
+              "path_detection": "DETECT_RESULT",
+              "core_unit_tests": "CORE_RESULT",
+              "android_debug_build": "APP_RESULT",
+              "simulator_compile_and_tests": "SIMULATOR_RESULT",
+              "workflow_lint_and_security_audit": "WORKFLOW_RESULT",
+              "documentation_validation": "DOCS_RESULT",
+              "kotlin_lint": "KOTLIN_RESULT",
+          }
+          jobs = {name: os.environ.get(env, "unknown") for name, env in keys.items()}
+          data = {
+              "schema_version": 1,
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "commit_sha": os.environ["EVIDENCE_COMMIT_SHA"],
+              "workflow": os.environ["GITHUB_WORKFLOW"],
+              "workflow_run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "run_url": f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{os.environ["GITHUB_RUN_ID"]}',
+              "event": os.environ["GITHUB_EVENT_NAME"],
+              "ref": os.environ["GITHUB_REF"],
+              "jobs": jobs,
+              "core_test_scope": {
+                  "all": os.environ.get("CORE_TEST_ALL", "unknown"),
+                  "classes": os.environ.get("CORE_TEST_CLASSES", ""),
+              },
+              "selection_reason": os.environ.get("SELECTED_REASON", ""),
+              "interpretation": "Job status applies only to this workflow run and commit. Skipped means not selected, not passed. This manifest does not include independent CodeQL or physical hardware certification.",
+          }
+          Path("ci-evidence").mkdir(exist_ok=True)
+          Path("ci-evidence/manifest.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          lines = [
+              "# Exact-revision CI evidence", "",
+              f'- Repository: `{data["repository"]}`',
+              f'- Commit: `{data["commit_sha"]}`',
+              f'- Workflow run: [{data["workflow_run_id"]}]({data["run_url"]})',
+              f'- Attempt: {data["run_attempt"]}',
+              f'- Event/ref: `{data["event"]}` / `{data["ref"]}`', "",
+              "## Job results", "",
+          ]
+          lines.extend(f"- {name}: **{status}**" for name, status in jobs.items())
+          lines.extend([
+              "",
+              f'- Core test scope: all=`{data["core_test_scope"]["all"]}`, classes=`{data["core_test_scope"]["classes"]}`',
+              f'- Selection reason: {data["selection_reason"]}', "",
+              "Skipped jobs were not selected and are not represented as passed. CodeQL is a separate workflow; physical WiCAN/vehicle validation is outside hosted CI.", "",
+          ])
+          Path("ci-evidence/README.md").write_text("\n".join(lines), encoding="utf-8")
+          PY
+      - name: Upload exact-revision CI evidence bundle
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ci-evidence-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
+          path: ci-evidence/
+          if-no-files-found: error
+          retention-days: 30

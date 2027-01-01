@@ -1,7 +1,7 @@
 # AutoDiag-WiCAN-Pro — Reference a inspirace
 
 Přehled externích zdrojů prohlédnutých při návrhu funkcí, s konkrétním
-poznatkem, co si z každého odnést. Doplněk k `FEATURE_PROPOSALS.md`.
+poznatkem, co si z každého odnést. Důkazní a inspirační zdroje pro hlavní plán; produktové priority jsou v sekci 46.0.
 
 ---
 
@@ -36,7 +36,7 @@ poznatkem, co si z každého odnést. Doplněk k `FEATURE_PROPOSALS.md`.
 
 ### TeslaMate (teslamate-org/teslamate)
 - Self-hosted logger (Elixir + Postgres + Grafana + MQTT).
-- **Poznatky zapracované do FEATURE_PROPOSALS:**
+- **Poznatky zapracované do hlavního plánu, sekce 46.2:**
   - Charge cost tracking (B10)
   - Vampire drain tracking (B11)
   - Trip / geo kontext

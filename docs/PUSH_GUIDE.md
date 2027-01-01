@@ -1,9 +1,10 @@
 # PUSH_GUIDE.md — AutoDiag-WiCAN-Pro
 
-Historický návod k nahrání dokumentů. Stav po docs committech:
+Historický technický návod; není samostatný plán. Stav po docs committech:
 
 - `AI_HANDOFF.md` — v `main` (audit HEAD 94f1409+)
-- `FEATURE_PROPOSALS.md`, `REFERENCES.md`, `help_content_schema.md` — v kořeni
+- `docs/TODAY_MASTER_PLAN_2026-09-02.md` — jediný hlavní plán
+- `REFERENCES.md`, `help_content_schema.md` — technické/evidence reference
 - `docs/` existuje (CAPABILITY_DISCOVERY, PRE_PURCHASE, AUTOMATION, …)
 - `SAFETY.md` jako samostatný soubor **zatím ne** (pravidla v `AI_CONTEXT.md`)
 - Otevřené PR: zkontroluj https://github.com/sirvan0010-alt/AutoDiag-WiCAN-Pro/pulls
@@ -21,7 +22,7 @@ Historický návod k nahrání dokumentů. Stav po docs committech:
 | Soubor | Umístění |
 |--------|----------|
 | AI_HANDOFF.md | kořen |
-| FEATURE_PROPOSALS.md | kořen |
+| docs/TODAY_MASTER_PLAN_2026-09-02.md | docs/ |
 | REFERENCES.md | kořen |
 | help_content_schema.md | kořen |
 | PUSH_GUIDE.md | docs/ |

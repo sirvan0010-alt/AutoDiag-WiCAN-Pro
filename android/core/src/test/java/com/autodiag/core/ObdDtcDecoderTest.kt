@@ -1,5 +1,7 @@
 package com.autodiag.core
 
+// CI regression fixture: verify the encoded DTC system and digit bits.
+
 import com.autodiag.core.obd.DtcMemory
 import com.autodiag.core.obd.ObdDtcDecoder
 import com.autodiag.core.obd.ObdDtcCommands
@@ -23,7 +25,7 @@ class ObdDtcDecoderTest {
 
     @Test
     fun decodesPermanent() {
-        val result = ObdDtcDecoder.decode(byteArrayOf(0x4A, 0xB1.toByte(), 0x23), DtcMemory.PERMANENT)
+        val result = ObdDtcDecoder.decode(byteArrayOf(0x4A, 0xD1.toByte(), 0x23), DtcMemory.PERMANENT)
         assertEquals("U1123", result.single().code)
         assertEquals(DtcMemory.PERMANENT, result.single().memory)
     }

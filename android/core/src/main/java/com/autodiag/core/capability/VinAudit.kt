@@ -46,10 +46,16 @@ object VinResponseParser {
             if (line.equals("SEARCHING...", true) || line.equals("NO DATA", true)) return@forEach
 
             val match = headerRegex.matchEntire(line)
-            if (match != null && match.groupValues[2].contains(Regex("[0-9A-Fa-f]{4,}"))) {
+            val payload = match?.groupValues?.get(2)?.trim().orEmpty()
+            val payloadTokens = payload.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val spacedHexBytes = payloadTokens.size >= 3 && payloadTokens.all { token ->
+                token.length == 2 && token.all { it.digitToIntOrNull(16) != null }
+            }
+            val compactHexBytes = payload.length >= 6 && payload.all { it.digitToIntOrNull(16) != null }
+            if (match != null && (spacedHexBytes || compactHexBytes)) {
                 current = match.groupValues[1].uppercase()
                 sawHeader = true
-                groups.getOrPut(current) { StringBuilder() }.append(' ').append(match.groupValues[2])
+                groups.getOrPut(current) { StringBuilder() }.append(' ').append(payload)
             } else {
                 groups.getOrPut(current) { StringBuilder() }.append(' ').append(line)
             }
@@ -66,10 +72,19 @@ object VinResponseParser {
     }
 
     fun extractVin(body: String): String? {
-        vinRegex.find(body.uppercase().replace("\\s+".toRegex(), ""))?.value?.let { return it }
+        // Remove optional ECU headers before deciding whether the payload is hex or ASCII.
+        val normalized = body.lineSequence().joinToString(" ") { raw ->
+            val line = raw.trim()
+            val header = headerRegex.matchEntire(line)
+            if (header != null && header.groupValues[2].isNotBlank()) header.groupValues[2] else line
+        }
+        val upper = normalized.uppercase()
+        val compact = upper.replace("\\s+".toRegex(), "")
+        val hex = upper.replace("[^0-9A-F]".toRegex(), "")
+        val looksHexEncoded = hex.length >= 34 &&
+            compact.all { it in "0123456789ABCDEF" }
 
-        val hex = body.uppercase().replace("[^0-9A-F]".toRegex(), "")
-        if (hex.length >= 34) {
+        if (looksHexEncoded) {
             val bytes = buildList {
                 var i = 0
                 while (i + 1 < hex.length) {
@@ -78,8 +93,10 @@ object VinResponseParser {
                 }
             }
             val ascii = bytes.map { it.toChar() }.joinToString("")
-            vinRegex.find(ascii)?.value?.let { return it }
+            return vinRegex.find(ascii)?.value
         }
-        return null
+
+        // Do not match arbitrary runs of hexadecimal payload bytes as if they were a VIN.
+        return vinRegex.find(compact)?.value
     }
 }

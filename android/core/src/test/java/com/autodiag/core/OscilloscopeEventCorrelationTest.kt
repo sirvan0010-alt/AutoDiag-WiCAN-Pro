@@ -1,5 +1,7 @@
 package com.autodiag.core
 
+// CI regression fixture: event inclusion follows the capture's actual time bounds.
+
 import com.autodiag.core.oscilloscope.OscilloscopeCapture
 import com.autodiag.core.oscilloscope.OscilloscopeCorrelationEvent
 import com.autodiag.core.oscilloscope.OscilloscopeEventCorrelator
@@ -16,6 +18,7 @@ class OscilloscopeEventCorrelationTest {
             OscilloscopeSample(1_000L, 0.0),
             OscilloscopeSample(2_000L, 1.0),
             OscilloscopeSample(3_000L, 0.0),
+            OscilloscopeSample(4_000L, 1.0),
         ),
         sampleRateHz = 1_000_000L,
         trigger = null,

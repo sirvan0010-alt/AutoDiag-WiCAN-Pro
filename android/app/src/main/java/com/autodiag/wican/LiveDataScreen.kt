@@ -28,10 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import com.autodiag.core.obd.LiveDataPoint
-import com.autodiag.core.obd.MeasurementAvailability
-import com.autodiag.core.obd.MeasurementOrigin
-import com.autodiag.core.obd.VerificationState
+import com.autodiag.wican.ui.components.DiagnosticHelp
+import com.autodiag.wican.ui.components.InfoTooltip
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
@@ -43,7 +41,7 @@ private data class LiveCardModel(
     val amplitude: Double
 )
 
-/** Phase-5 UI shell. Real transport samples can be injected without changing the visual layer. */
+/** Phase-5 UI shell. Values are intentionally simulated until a real producer is wired. */
 @Composable
 fun LiveDataScreen(onBack: () -> Unit) {
     val definitions = remember {
@@ -76,9 +74,13 @@ fun LiveDataScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
-                Text("SEOBD · Live Data", style = MaterialTheme.typography.headlineSmall)
-                Text("${selected.size}/16 hodnot · adaptivní vzorkování", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("SEOBD · Live Data – náhled", style = MaterialTheme.typography.headlineSmall)
+                Text("${selected.size}/16 hodnot · simulované vzorkování", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            InfoTooltip(
+                text = DiagnosticHelp.LIVE_DATA_PREVIEW,
+                contentDescription = "Nápověda k náhledu živých dat"
+            )
             OutlinedButton(onClick = onBack) { Text("Zpět") }
         }
         Spacer(Modifier.height(10.dp))
@@ -109,7 +111,7 @@ fun LiveDataScreen(onBack: () -> Unit) {
                             Text("%.1f %s".format(current, def.unit), style = MaterialTheme.typography.titleLarge)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("MEASURED · ${if (paused) "PAUSED" else "LIVE"} · UNVERIFIED", style = MaterialTheme.typography.labelSmall)
+                        Text("SIMULATED · ${if (paused) "PAUSED" else "RUNNING"} · UNVERIFIED", style = MaterialTheme.typography.labelSmall)
                         Sparkline(history, definitions.filter { it.id in selected }.indexOf(def))
                     }
                 }
@@ -117,9 +119,9 @@ fun LiveDataScreen(onBack: () -> Unit) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Komunikační kvalita", style = MaterialTheme.typography.titleMedium)
-                        Text("Cíl 10 Hz · UI vzorkování 5 Hz · latence: — · timeout: 0 %")
-                        Text("Simulovaný náhled: hodnoty nejsou prezentovány jako měření vozidla.", style = MaterialTheme.typography.bodySmall)
+                        Text("Komunikační kvalita – simulace", style = MaterialTheme.typography.titleMedium)
+                        Text("Simulované metriky: cíl 10 Hz · UI 5 Hz · latence: — · timeout: 0 %")
+                        Text("Tato obrazovka nepředstavuje měření skutečného vozidla.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -130,6 +132,7 @@ fun LiveDataScreen(onBack: () -> Unit) {
 @Composable
 private fun Sparkline(history: List<List<Double>>, index: Int) {
     val values = history.mapNotNull { it.getOrNull(index) }
+    val lineColor = MaterialTheme.colorScheme.primary
     Canvas(Modifier.fillMaxWidth().height(64.dp)) {
         if (values.size < 2) return@Canvas
         val min = values.minOrNull() ?: return@Canvas
@@ -141,7 +144,7 @@ private fun Sparkline(history: List<List<Double>>, index: Int) {
             val x2 = i * step
             val y1 = size.height - ((values[i - 1] - min) / range * size.height).toFloat()
             val y2 = size.height - ((values[i] - min) / range * size.height).toFloat()
-            drawLine(Offset(x1, y1), Offset(x2, y2), strokeWidth = 3f)
+            drawLine(color = lineColor, start = Offset(x1, y1), end = Offset(x2, y2), strokeWidth = 3f)
         }
     }
 }

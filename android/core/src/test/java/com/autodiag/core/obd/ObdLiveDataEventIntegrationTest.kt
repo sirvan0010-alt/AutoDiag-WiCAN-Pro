@@ -4,6 +4,7 @@ import com.autodiag.core.diagnostic.DiagnosticEventStream
 import com.autodiag.core.diagnostic.DiagnosticEventType
 import com.autodiag.core.transport.ConnectionState
 import com.autodiag.core.transport.TransportConfig
+import com.autodiag.core.transport.TransportConnectionSession
 import com.autodiag.core.transport.TransportMetrics
 import com.autodiag.core.transport.WiCanTransport
 import kotlinx.coroutines.flow.Flow
@@ -43,12 +44,14 @@ class ObdLiveDataEventIntegrationTest {
 
         override val name: String = "fake-event"
         override val state: ConnectionState = ConnectionState.CONNECTED
+        override val connectionSession: StateFlow<TransportConnectionSession> =
+            MutableStateFlow(TransportConnectionSession(ConnectionState.CONNECTED, 1L))
         override val metrics: StateFlow<TransportMetrics> = metricsState
 
         override suspend fun connect(config: TransportConfig): Result<Unit> = Result.success(Unit)
         override suspend fun disconnect() = Unit
 
-        override suspend fun send(data: ByteArray): Result<Unit> {
+        override suspend fun sendDiagnosticRequest(request: com.autodiag.core.transport.ReadOnlyDiagnosticRequest): Result<Unit> {
             incoming.emit((response + "\r>").toByteArray(Charsets.US_ASCII))
             return Result.success(Unit)
         }

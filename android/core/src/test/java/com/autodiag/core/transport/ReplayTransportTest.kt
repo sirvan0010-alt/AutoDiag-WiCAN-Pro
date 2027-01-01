@@ -2,6 +2,7 @@ package com.autodiag.core.transport
 
 import com.autodiag.core.diagnostic.CaptureDirection
 import com.autodiag.core.diagnostic.DiagnosticCaptureRecord
+import com.autodiag.core.transport.ReadOnlyDiagnosticRequest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -24,8 +25,10 @@ class ReplayTransportTest {
         val values = mutableListOf<ByteArray>()
         val job = launch { repeat(2) { values += transport.observeIncoming().first() } }
         yield()
-        transport.send("010C\r".toByteArray())
-        transport.send("010D\r".toByteArray())
+        transport.sendDiagnosticRequest(ReadOnlyDiagnosticRequest.parse("010C"))
+        // Let the first() collector resubscribe before the second non-replayed emission.
+        yield()
+        transport.sendDiagnosticRequest(ReadOnlyDiagnosticRequest.parse("010D"))
         job.join()
         assertArrayEquals("41 0C 1A F8\r>".toByteArray(), values[0])
         assertArrayEquals("41 0D 28\r>".toByteArray(), values[1])
@@ -34,12 +37,30 @@ class ReplayTransportTest {
     }
 
     @Test
+    fun eachReconnectPublishesANewSessionGeneration() = runBlocking {
+        val transport = ReplayTransport(emptyList())
+        assertEquals(0L, transport.connectionSession.value.generation)
+
+        transport.connect(config()).getOrThrow()
+        assertEquals(ConnectionState.CONNECTED, transport.connectionSession.value.state)
+        assertEquals(1L, transport.connectionSession.value.generation)
+
+        transport.disconnect()
+        assertEquals(ConnectionState.DISCONNECTED, transport.connectionSession.value.state)
+        assertEquals(1L, transport.connectionSession.value.generation)
+
+        transport.connect(config()).getOrThrow()
+        assertEquals(ConnectionState.CONNECTED, transport.connectionSession.value.state)
+        assertEquals(2L, transport.connectionSession.value.generation)
+    }
+
+    @Test
     fun mismatchedTxDoesNotAdvanceReplay() = runBlocking {
         val transport = ReplayTransport(listOf(record(CaptureDirection.TX, "010C\r")))
         transport.connect(config())
-        assertTrue(transport.send("010D\r".toByteArray()).isFailure)
+        assertTrue(transport.sendDiagnosticRequest(ReadOnlyDiagnosticRequest.parse("010D")).isFailure)
         assertEquals(0, transport.metrics.value.txChunks)
-        assertTrue(transport.send("010C\r".toByteArray()).isSuccess)
+        assertTrue(transport.sendDiagnosticRequest(ReadOnlyDiagnosticRequest.parse("010C")).isSuccess)
     }
 
     private fun record(direction: CaptureDirection, payload: String) =

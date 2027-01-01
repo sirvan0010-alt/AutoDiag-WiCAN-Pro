@@ -13,6 +13,7 @@ object AutomationRuleValidator {
             if (rule.version < 1) add("version must be >= 1")
             if (rule.triggerSignalId.isBlank()) add("triggerSignalId must not be blank")
             if (!rule.triggerThreshold.isFinite()) add("triggerThreshold must be finite")
+            if (rule.debounceMs < 0L) add("debounceMs must be non-negative")
             rule.conditions.forEachIndexed { index, condition ->
                 if (condition.signalId.isBlank()) add("conditions[$index].signalId must not be blank")
                 if (!condition.threshold.isFinite()) add("conditions[$index].threshold must be finite")

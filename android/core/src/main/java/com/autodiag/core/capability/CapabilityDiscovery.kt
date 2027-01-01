@@ -142,7 +142,6 @@ class CapabilityDiscovery {
                 u.contains("UNABLE TO CONNECT") || (u.contains("BUS INIT") && u.contains("ERROR"))
         }
 
-        fun extractVin(body: String): String? = Regex("[A-HJ-NPR-Z0-9]{17}")
-            .find(body.uppercase().replace("SEARCHING...", "").replace("\\s+".toRegex(), ""))?.value
+        fun extractVin(body: String): String? = VinResponseParser.extractVin(body)
     }
 }

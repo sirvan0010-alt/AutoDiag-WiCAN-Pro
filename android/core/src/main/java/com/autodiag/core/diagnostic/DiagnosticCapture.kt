@@ -37,15 +37,15 @@ class DiagnosticCapturingTransport(
     private val store: DiagnosticCaptureStore,
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) : WiCanTransport by delegate {
-    override suspend fun send(data: ByteArray): Result<Unit> {
-        val result = delegate.send(data)
+    override suspend fun sendDiagnosticRequest(request: com.autodiag.core.transport.ReadOnlyDiagnosticRequest): Result<Unit> {
+        val result = delegate.sendDiagnosticRequest(request)
         if (result.isSuccess) {
             store.append(
                 DiagnosticCaptureRecord(
                     sessionId = sessionId,
                     timestampEpochMs = clockMs(),
                     direction = CaptureDirection.TX,
-                    payload = data.copyOf(),
+                    payload = request.toWireBytes(),
                     transport = delegate.name
                 )
             )

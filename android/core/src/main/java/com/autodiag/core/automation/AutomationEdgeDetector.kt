@@ -1,25 +1,39 @@
 package com.autodiag.core.automation
 
-/** Detects a transition into a satisfied, enabled read-only trigger without repetition. */
+/** Detects a stable transition into a satisfied read-only trigger. */
 class AutomationEdgeDetector {
-    private val previous = mutableMapOf<String, Boolean>()
+    private val eligibleSince = mutableMapOf<String, Long>()
+    private val fired = mutableSetOf<String>()
 
-    fun evaluate(rule: AutomationRule, signals: List<SemanticSignal>): AutomationEvaluation {
+    fun evaluate(
+        rule: AutomationRule,
+        signals: List<SemanticSignal>,
+        timestampMs: Long = 0L
+    ): AutomationEvaluation {
         val current = AutomationRuleEvaluator.evaluate(rule, signals)
-        val eligible = rule.enabled && current.conditionsSatisfied && rule.action.policy != AutomationPolicy.WRITE_COMMAND
-        val wasEligible = previous[rule.id] ?: false
-        previous[rule.id] = eligible
-        return if (eligible && !wasEligible) {
-            current
-        } else {
-            current.copy(
-                triggered = false,
-                reason = if (!eligible) current.reason else "ALREADY_SATISFIED"
-            )
+        val eligible = rule.enabled &&
+            current.conditionsSatisfied &&
+            rule.action.policy != AutomationPolicy.WRITE_COMMAND
+        if (!eligible) {
+            eligibleSince.remove(rule.id)
+            fired.remove(rule.id)
+            return current.copy(triggered = false)
         }
+
+        val since = eligibleSince.getOrPut(rule.id) { timestampMs }
+        if (fired.contains(rule.id)) {
+            return current.copy(triggered = false, reason = "ALREADY_SATISFIED")
+        }
+        if (timestampMs < since || timestampMs - since < rule.debounceMs) {
+            return current.copy(triggered = false, reason = "DEBOUNCE_PENDING")
+        }
+
+        fired.add(rule.id)
+        return current.copy(triggered = true, reason = "TRIGGERED")
     }
 
     fun reset(ruleId: String) {
-        previous.remove(ruleId)
+        eligibleSince.remove(ruleId)
+        fired.remove(ruleId)
     }
 }

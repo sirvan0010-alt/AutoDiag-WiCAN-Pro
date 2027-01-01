@@ -209,4 +209,4 @@ Tesla repositories are evaluated for the **whole AutoDiag platform**, not only f
 - testing and virtual-vehicle/bench infrastructure;
 - security boundaries and defensive validation.
 
-See `AI_TESLA_REPOSITORY_EXTRACTION_PLAN.md` for the maintained repository matrix and extraction order.
+See section 44.0 of `docs/TODAY_MASTER_PLAN_2026-09-02.md` for the maintained research-source strategy, evidence rules and extraction priorities.

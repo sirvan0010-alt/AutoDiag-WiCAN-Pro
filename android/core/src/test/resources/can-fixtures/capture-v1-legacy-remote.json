@@ -1,0 +1,15 @@
+{
+  "format": "autodiag-can-capture-v1",
+  "startedAtNanos": 100,
+  "droppedRecords": 0,
+  "frameCount": 1,
+  "records": [
+    {
+      "timestampNanos": 120,
+      "canId": 2024,
+      "extended": false,
+      "remote": true,
+      "data": ""
+    }
+  ]
+}

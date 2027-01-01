@@ -14,14 +14,14 @@ For execution state, use this order:
 4. implementation/tests already committed;
 5. CI and security results;
 6. `AI_MASTER_WORKING_PROTOCOL.md`;
-7. `AI_TESLA_REPOSITORY_EXTRACTION_PLAN.md`;
+7. `docs/TODAY_MASTER_PLAN_2026-09-02.md` — the single plan for priorities, implementation points and research strategy;
 8. chat/session discussion.
 
 A lower item cannot silently override a higher item.
 
 ## 2. Detect stale instructions
 
-If a planning document says a repository is `NEXT`, `PENDING` or `ACTIVE`, first verify whether the manifest and source artifact already mark that repository complete. If so, treat the planning statement as stale and continue from the manifest.
+If the master plan says a repository or implementation point is NEXT, PENDING or ACTIVE, first verify whether the manifest, source artifact, code and tests already mark it complete. If so, update the single master plan rather than creating a parallel backlog.
 
 Never repeat a completed extraction only because an older plan still says it is next.
 
@@ -41,7 +41,7 @@ When editing AI instructions, preserve:
 
 A shorter document is not an improvement if it removes project state.
 
-If a rewrite would remove historical detail, add an addendum instead of replacing the detailed record.
+If a rewrite would remove historical detail, preserve the evidence in its source record and consolidate active priorities/status into the single master plan; do not create another plan/addendum.
 
 ## 4. Detect work performed by another AI
 
@@ -126,12 +126,11 @@ Security analyzers may report vulnerabilities, workflow risks and unsafe data fl
 
 Do not ask for confirmation between extraction steps unless there is a genuinely blocking technical decision.
 
-After each meaningful discovery:
+Accumulate small discoveries until one complete numbered point is ready. Then:
 
-1. create/update durable evidence;
-2. commit it;
-3. update the manifest;
-4. run applicable gates;
-5. continue automatically.
+1. update durable evidence and the single master plan;
+2. group related code, tests and documentation into one commit;
+3. run applicable CI gates once on that complete commit;
+4. verify the exact SHA and continue automatically. Do not create a commit for every minor edit.
 
 When the initial queue is exhausted, perform a second pass for cross-correlation, contradictions, security findings and newly discovered repositories/dependencies, then continue the cycle.
