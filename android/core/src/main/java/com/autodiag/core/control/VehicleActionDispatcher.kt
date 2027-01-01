@@ -166,12 +166,28 @@ class VehicleActionDispatcher(
             lastExecutionByAction[request.actionId] = now
             try {
                 val result = withTimeout(definition.timeoutMs) { provider.execute(request) }
-                if (result.isSuccess) {
-                    audit(request, provider.providerId, nowEpochMs(), "COMPLETED", "PROVIDER_RETURNED_RECEIPT")
+                val receipt = result.getOrNull()
+                if (receipt != null &&
+                    receipt.actionId == request.actionId &&
+                    receipt.providerId == provider.providerId &&
+                    receipt.resultingStateEvidenceId.isNotBlank() &&
+                    receipt.completedAtEpochMs >= 0L
+                ) {
+                    audit(request, provider.providerId, nowEpochMs(), "COMPLETED", "PROVIDER_RETURNED_VALID_RECEIPT")
+                    result
                 } else {
-                    audit(request, provider.providerId, nowEpochMs(), "FAILED_UNCERTAIN", "PROVIDER_REPORTED_FAILURE_NO_RETRY")
+                    audit(
+                        request,
+                        provider.providerId,
+                        nowEpochMs(),
+                        "FAILED_UNCERTAIN",
+                        if (result.isFailure) "PROVIDER_REPORTED_FAILURE_NO_RETRY" else "INVALID_PROVIDER_RECEIPT_NO_RETRY"
+                    )
+                    Result.failure(
+                        result.exceptionOrNull()
+                            ?: IllegalStateException("Provider receipt did not match the requested action")
+                    )
                 }
-                result
             } catch (timeout: TimeoutCancellationException) {
                 audit(request, provider.providerId, nowEpochMs(), "FAILED_UNCERTAIN", "TIMEOUT_NO_RETRY")
                 Result.failure(timeout)
