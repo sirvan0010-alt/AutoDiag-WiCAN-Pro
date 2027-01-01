@@ -74,6 +74,16 @@ class CanMiningEvidenceAssessmentTest {
     }
 
     @Test
+    fun candidate_absent_from_all_action_trials_has_low_not_unknown_confidence() {
+        val result = CanMiningEvidenceAssessment.assess(
+            listOf(action("a1", candidate = false), action("a2", candidate = false), control("n1")),
+        )
+        assertEquals(CanMiningEvidenceAssessment.Confidence.LOW, result.confidence)
+        assertEquals(0.0, result.repeatability!!, 0.0)
+        assertEquals(0.0, result.timingAlignment!!, 0.0)
+    }
+
+    @Test
     fun low_quality_trials_are_excluded_and_reported() {
         val poor = action("a3").copy(droppedFrameCount = 1L)
         val result = CanMiningEvidenceAssessment.assess(

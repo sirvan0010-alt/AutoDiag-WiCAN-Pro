@@ -108,10 +108,13 @@ object CanMiningEvidenceAssessment {
         val actionWithCandidate = usableActions.count { it.candidateTimestampsNanos.isNotEmpty() }
         val controlsWithCandidate = usableControls.count { it.candidateTimestampsNanos.isNotEmpty() }
         val repeatability = usableActions.size.takeIf { it > 0 }?.let { aligned.toDouble() / it }
-        val alignment = usableActions.sumOf { it.candidateTimestampsNanos.size }.takeIf { it > 0 }?.let { total ->
+        val candidateObservationCount = usableActions.sumOf { it.candidateTimestampsNanos.size }
+        val alignment = if (candidateObservationCount == 0) {
+            0.0
+        } else {
             usableActions.sumOf { trial ->
                 trial.candidateTimestampsNanos.count { it in trial.actionStartNanos!!..trial.actionCompletionNanos!! }
-            }.toDouble() / total
+            }.toDouble() / candidateObservationCount.toDouble()
         }
         val controlHitRate = usableControls.size.takeIf { it > 0 }?.let {
             controlsWithCandidate.toDouble() / it

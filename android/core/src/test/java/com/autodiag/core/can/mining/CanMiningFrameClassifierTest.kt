@@ -58,7 +58,7 @@ class CanMiningFrameClassifierTest {
         val frames = periodicFrames(10, 20) + CanFrameView(0, other.canId, false, false, 1, byteArrayOf(0xFF.toByte()))
         val stats = CanMiningFrameClassifier.classify(frames)
         assertEquals(CanMiningFrameClassifier.FrameClass.PERIODIC, stats.getValue(key).frameClass)
-        assertEquals(CanMiningFrameClassifier.FrameClass.EVENT, stats.getValue(other).frameClass)
+        assertEquals(CanMiningFrameClassifier.FrameClass.UNKNOWN, stats.getValue(other).frameClass)
     }
 
     @Test fun unsortedInputIsDeterministic() {
