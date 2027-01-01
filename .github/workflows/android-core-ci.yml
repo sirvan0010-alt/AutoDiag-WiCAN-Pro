@@ -289,6 +289,13 @@ jobs:
                     app_build=true
                     simulator_check=true
                     ;;
+                  android/core/src/main/java/com/autodiag/core/control/VehicleActionDispatcher.kt|android/core/src/test/java/com/autodiag/core/control/VehicleActionDispatcherTest.kt)
+                    # Semantic action dispatch authorization and uncertainty handling.
+                    core_tests=true
+                    core_test_classes+=" com.autodiag.core.control.VehicleActionDispatcherTest"
+                    app_build=true
+                    simulator_check=true
+                    ;;
                   android/core/src/main/java/com/autodiag/core/proximity/*)
                     # BLE proximity policy has a focused permission/state-machine regression suite.
                     core_tests=true
