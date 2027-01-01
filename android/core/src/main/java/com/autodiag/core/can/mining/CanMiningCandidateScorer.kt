@@ -91,7 +91,7 @@ object CanMiningCandidateScorer {
             CanMiningFrameClassifier.FrameClass.EVENT -> config.classEventValue
             CanMiningFrameClassifier.FrameClass.MIXED -> config.classMixedValue
             CanMiningFrameClassifier.FrameClass.PERIODIC -> config.classPeriodicValue
-            null -> config.classMixedValue
+            CanMiningFrameClassifier.FrameClass.UNKNOWN, null -> config.classUnknownValue
         }
         total += config.classWeight * classValue
         explanations += "frameClass=${stats?.frameClass ?: "UNKNOWN"}"
