@@ -10,7 +10,6 @@ import java.io.EOFException
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.SocketTimeoutException
 
 /**
  * Dedicated TCP command channel for isolated SLCAN bench integration.
