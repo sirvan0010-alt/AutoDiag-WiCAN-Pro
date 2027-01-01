@@ -13,6 +13,7 @@ object AutomationRuleJson {
         put("triggerOperator", rule.triggerOperator.name)
         put("triggerThreshold", rule.triggerThreshold)
         put("enabled", rule.enabled)
+        put("debounceMs", rule.debounceMs)
         put("conditions", JSONArray().apply {
             rule.conditions.forEach { c ->
                 put(JSONObject().apply {
@@ -54,7 +55,8 @@ object AutomationRuleJson {
                     action.getString("id"),
                     AutomationPolicy.valueOf(action.getString("policy"))
                 ),
-                enabled = root.optBoolean("enabled", false)
+                enabled = root.optBoolean("enabled", false),
+                debounceMs = root.optLong("debounceMs", 0L)
             )
         )
     }
