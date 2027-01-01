@@ -34,6 +34,7 @@ class VehicleActionDispatcherTest {
         actionId = "climate.start",
         vehicleScope = "tesla-model-y-2023-build-x",
         definitionRevision = "fleet-action-v1",
+        verificationEvidenceId = "capability-evidence-1",
         providerKind = providerKind,
         timeoutMs = timeoutMs,
         minimumIntervalMs = minimumIntervalMs
@@ -84,6 +85,15 @@ class VehicleActionDispatcherTest {
         assertTrue(dispatcher.execute(request(key = "no-opt-in", optIn = false)).isFailure)
         assertTrue(dispatcher.execute(request(key = "expired", expiresAt = 9_999L)).isFailure)
         assertTrue(dispatcher.execute(request(key = "wrong-scope", scope = "other-vehicle")).isFailure)
+        assertEquals(0, provider.calls)
+    }
+
+    @Test
+    fun rejectsEvidenceThatDoesNotMatchReviewedActionDefinition() = runBlocking {
+        val provider = FakeProvider()
+        val dispatcher = dispatcher(provider)
+        val invalid = request().copy(evidenceId = "unrelated-evidence")
+        assertTrue(dispatcher.execute(invalid).isFailure)
         assertEquals(0, provider.calls)
     }
 
