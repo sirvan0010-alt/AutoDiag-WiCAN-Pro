@@ -1,5 +1,6 @@
 package com.autodiag.core.control
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.Mutex
@@ -11,6 +12,7 @@ data class VehicleActionDefinition(
     val actionId: String,
     val vehicleScope: String,
     val definitionRevision: String,
+    val verificationEvidenceId: String,
     val providerKind: VehicleActionProviderKind,
     val timeoutMs: Long = 5_000L,
     val minimumIntervalMs: Long = 2_000L
@@ -19,6 +21,7 @@ data class VehicleActionDefinition(
         require(actionId.isNotBlank())
         require(vehicleScope.isNotBlank())
         require(definitionRevision.isNotBlank())
+        require(verificationEvidenceId.isNotBlank())
         require(timeoutMs in 1L..30_000L)
         require(minimumIntervalMs >= 0L)
     }
@@ -132,7 +135,8 @@ class VehicleActionDispatcher(
                 return@withLock reject(request, now, "PROVIDER_ACTION_UNSUPPORTED", provider.providerId)
             }
             if (request.vehicleScope != definition.vehicleScope ||
-                request.definitionRevision != definition.definitionRevision
+                request.definitionRevision != definition.definitionRevision ||
+                request.evidenceId != definition.verificationEvidenceId
             ) {
                 return@withLock reject(request, now, "VEHICLE_OR_DEFINITION_SCOPE_MISMATCH", provider.providerId)
             }
@@ -152,7 +156,11 @@ class VehicleActionDispatcher(
                 return@withLock reject(request, now, "ACTION_RATE_LIMITED", provider.providerId)
             }
 
-            val preconditions = readPreconditions(definition)
+            val preconditions = try {
+                readPreconditions(definition)
+            } catch (failure: Exception) {
+                return@withLock reject(request, now, "PRECONDITION_READ_FAILED", provider.providerId)
+            }
             if (!preconditions.accepted ||
                 preconditions.observedAtEpochMs > now ||
                 now - preconditions.observedAtEpochMs > 2_000L
@@ -191,6 +199,12 @@ class VehicleActionDispatcher(
             } catch (timeout: TimeoutCancellationException) {
                 audit(request, provider.providerId, nowEpochMs(), "FAILED_UNCERTAIN", "TIMEOUT_NO_RETRY")
                 Result.failure(timeout)
+            } catch (cancelled: CancellationException) {
+                audit(request, provider.providerId, nowEpochMs(), "FAILED_UNCERTAIN", "CANCELLED_NO_RETRY")
+                throw cancelled
+            } catch (failure: Exception) {
+                audit(request, provider.providerId, nowEpochMs(), "FAILED_UNCERTAIN", "PROVIDER_EXCEPTION_NO_RETRY")
+                Result.failure(failure)
             }
         }
 
@@ -211,15 +225,17 @@ class VehicleActionDispatcher(
         outcome: String,
         reason: String
     ) {
-        auditSink(
-            VehicleActionAuditEvent(
+        runCatching {
+            auditSink(
+                VehicleActionAuditEvent(
                 actionId = request.actionId,
                 providerId = providerId,
                 idempotencyKey = request.idempotencyKey,
                 timestampEpochMs = timestamp,
                 outcome = outcome,
-                reason = reason
+                    reason = reason
+                )
             )
-        )
+        }
     }
 }
