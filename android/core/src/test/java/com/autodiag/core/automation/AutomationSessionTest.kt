@@ -74,4 +74,68 @@ class AutomationSessionTest {
             AutomationSession(listOf(rule, rule))
         }
     }
+
+    @Test
+    fun debounceRequiresContinuousSatisfiedWindow() {
+        val rule = AutomationRule(
+            id = "battery.low.debounced",
+            triggerSignalId = "battery.usable_soc",
+            triggerOperator = ComparisonOperator.LTE,
+            triggerThreshold = 20.0,
+            action = AutomationAction("lowBattery", AutomationPolicy.NOTIFY_ALERT),
+            enabled = true,
+            debounceMs = 5_000L
+        )
+        val session = AutomationSession(listOf(rule))
+        val low = { t: Long -> ReplaySample(t, listOf(SemanticSignal("battery.usable_soc", 15.0, timestampMs = t))) }
+        val high = { t: Long -> ReplaySample(t, listOf(SemanticSignal("battery.usable_soc", 30.0, timestampMs = t))) }
+
+        assertEquals(0, session.process(low(100_000L)).size)
+        assertEquals("DEBOUNCE_PENDING", session.auditHistory.snapshot().last().outcome)
+        assertEquals(0, session.process(high(102_000L)).size)
+        assertEquals(0, session.process(low(103_000L)).size)
+        assertEquals(1, session.process(low(108_000L)).size)
+        assertEquals(0, session.process(low(109_000L)).size)
+    }
+
+    @Test
+    fun cancellationStopsProcessingUntilReset() {
+        val rule = AutomationRule(
+            id = "battery.low.cancel",
+            triggerSignalId = "battery.usable_soc",
+            triggerOperator = ComparisonOperator.LTE,
+            triggerThreshold = 20.0,
+            action = AutomationAction("lowBattery", AutomationPolicy.NOTIFY_ALERT),
+            enabled = true
+        )
+        val session = AutomationSession(listOf(rule))
+        val sample = ReplaySample(100_000L, listOf(SemanticSignal("battery.usable_soc", 15.0, timestampMs = 100_000L)))
+
+        assertEquals(1, session.process(sample).size)
+        session.cancel(101_000L)
+        assertEquals("SESSION_CANCELLED", session.auditHistory.snapshot().last().outcome)
+        assertEquals(0, session.process(sample).size)
+        session.reset()
+        assertEquals(1, session.process(sample).size)
+    }
+
+    @Test
+    fun auditHistoryIsBoundedAndKeepsNewestEvents() {
+        val rule = AutomationRule(
+            id = "audit.bounded",
+            triggerSignalId = "battery.usable_soc",
+            triggerOperator = ComparisonOperator.LTE,
+            triggerThreshold = 20.0,
+            action = AutomationAction("log", AutomationPolicy.READ_LOG_ANALYZE),
+            enabled = true
+        )
+        val session = AutomationSession(listOf(rule), maxAuditEvents = 2)
+        for (t in 100_000L..102_000L step 1_000L) {
+            session.process(ReplaySample(t, listOf(SemanticSignal("battery.usable_soc", 30.0, timestampMs = t))))
+        }
+        val history = session.auditHistory.snapshot()
+        assertEquals(2, history.size)
+        assertEquals(listOf(101_000L, 102_000L), history.map { it.timestampMs })
+    }
+
 }
