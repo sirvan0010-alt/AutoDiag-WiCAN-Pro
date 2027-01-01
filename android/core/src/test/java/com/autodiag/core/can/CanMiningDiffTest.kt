@@ -102,7 +102,8 @@ class CanMiningDiffTest {
             .single { it.eventOnly }
         assertEquals(0x200L, candidate.key.canId)
         assertTrue(candidate.eventOnly)
-        assertEquals(setOf(0), candidate.changedBytePositions)
+        // An event-only identifier has no baseline payload for byte-delta comparison.
+        assertTrue(candidate.changedBytePositions.isEmpty())
         assertEquals(1, candidate.novelPayloadVariantCount)
         assertTrue(candidate.evidenceRefs.contains("artifact:sha256:abc"))
         assertTrue(candidate.evidenceRefs.contains("capture-window:event:100-150"))

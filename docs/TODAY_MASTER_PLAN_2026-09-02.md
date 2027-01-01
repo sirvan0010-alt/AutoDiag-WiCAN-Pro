@@ -1999,3 +1999,11 @@ The following Car Scanner 2.1.50 extraction questions remain open and are not pe
   2. A sparse-window test incorrectly expected an empty candidate list even though its sole baseline observation correctly yields a baseline-only candidate. The test now checks the candidate and the sparse/no-event quality warnings.
   3. A standard CAN test fixture used identifier `0x999`, outside the 11-bit standard CAN range. Replaced with valid standard identifier `0x699`; production validation remains strict.
 - These are test expectation/fixture corrections; no production CAN validation or analysis safeguards were relaxed. Exact-SHA CI verification remains pending.
+
+
+## CI follow-up — 2027-01-01 (CL-003 event-only scorer adapter assertion)
+
+- Exact tested SHA: `6934bf0c5e0e8b4c054b7211fd7cc589183c2215`; Android Core CI run `53069984353` failed in `CanMiningDiffTest.scorerAdapterPreservesDiffFactsAndWindowRefs` (48 tests, 1 failure). Kotlin lint, Actionlint/zizmor, app debug build, simulator compile, Czech documentation, CodeQL, diagnostic database and on-demand project audit passed. Simulator unit tests were skipped by path selection.
+- Root cause: the test used an event-only CAN identifier (no baseline observation) but expected `changedBytePositions == {0}`. The differential analyzer correctly cannot claim a byte delta without a baseline payload; it reports the new payload as a novel event-only variant and leaves changed byte positions empty.
+- Corrected the assertion to require an empty changed-byte set and documented why. No production code, parser validation, classifier thresholds or safety gates were changed.
+- CL-003 remains implemented but not software-verified until the selected Core regression tests and aggregate gate pass on a new exact PR-head SHA, together with the other selected PR checks.
