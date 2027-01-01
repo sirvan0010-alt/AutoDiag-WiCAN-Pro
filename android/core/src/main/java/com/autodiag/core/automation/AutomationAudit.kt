@@ -13,6 +13,21 @@ data class AutomationAuditEvent(
     val error: String? = null
 )
 
+/** Bounded in-memory audit history; oldest entries are evicted first. */
+class AutomationAuditHistory(private val capacity: Int = 500) {
+    init { require(capacity > 0) { "capacity must be positive" } }
+
+    private val events = mutableListOf<AutomationAuditEvent>()
+
+    fun append(event: AutomationAuditEvent) {
+        if (events.size == capacity) events.removeAt(0)
+        events.add(event)
+    }
+
+    fun snapshot(): List<AutomationAuditEvent> = events.toList()
+    fun clear() = events.clear()
+}
+
 object AutomationAudit {
     fun from(rule: AutomationRule, evaluation: AutomationEvaluation, timestampMs: Long): AutomationAuditEvent {
         val results = rule.conditions.associate { condition ->
@@ -32,8 +47,7 @@ object AutomationAudit {
         }
         return AutomationAuditEvent(
             rule.id, rule.version, timestampMs, evaluation.observedValues, results,
-            rule.action.id, rule.action.policy,
-            evaluation.reason
+            rule.action.id, rule.action.policy, evaluation.reason
         )
     }
 
